@@ -11,7 +11,7 @@ import socket
 import threading
 import time
 import uuid
-from html import escape
+from html import escape, unescape
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -37,7 +37,7 @@ from email.utils import formataddr
 
 from flask import Flask, request, jsonify, make_response, Response, send_from_directory, session as flask_session
 from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail, From, To, Subject, HtmlContent
+from sendgrid.helpers.mail import Mail, From, To, Subject, HtmlContent, PlainTextContent
 
 from gemini_service import (
     generate_phishing_email as _ai_generate_email,
@@ -118,6 +118,29 @@ def serve_upload(filename):
 
 _NAME_EMAIL_RE = re.compile(r"^\s*(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$")
 
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_HTML_WS_RE = re.compile(r"[ \t]+")
+_HTML_BLANKLINES_RE = re.compile(r"\n{3,}")
+
+
+def _html_to_plaintext(html: str) -> str:
+    """A best-effort plain-text rendering of a campaign's HTML body.
+
+    An HTML-only email (no text/plain alternative) is one of the most
+    common, well-documented spam-filter signals - legitimate bulk senders
+    virtually always include one, so its absence alone pushes a message
+    toward spam regardless of content. This doesn't need to be pretty, just
+    present and readable."""
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", "", html or "")
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</p>|</div>|</tr>|</li>", "\n", text)
+    text = _HTML_TAG_RE.sub("", text)
+    text = unescape(text)
+    text = _HTML_WS_RE.sub(" ", text)
+    text = "\n".join(line.strip() for line in text.splitlines())
+    text = _HTML_BLANKLINES_RE.sub("\n\n", text).strip()
+    return text or " "
+
 
 def _bare_email(address: str) -> str:
     """Strip a 'Display Name <email@x.com>' wrapper down to just the email.
@@ -196,6 +219,7 @@ def _send_via_sendgrid(to_email: str, subject: str, body_html: str, sender_displ
         from_email=From(cfg["sendgrid_from_email"], sender_display_name),
         to_emails=To(to_email),
         subject=Subject(subject),
+        plain_text_content=PlainTextContent(_html_to_plaintext(body_html)),
         html_content=HtmlContent(body_html),
     )
     api_key = cfg["sendgrid_api_key"]
@@ -624,17 +648,20 @@ def _send_via_smtp(to_email: str, subject: str, body_html: str, sender_display_n
     """
     # Embed local/data images as CID parts
     body_html, img_parts = _embed_images(body_html)
+    plaintext = _html_to_plaintext(body_html)
 
     if img_parts:
         # multipart/related wraps HTML + inline images
         msg = MIMEMultipart("related")
         msg_alt = MIMEMultipart("alternative")
+        msg_alt.attach(MIMEText(plaintext, "plain"))  # plain MUST precede html
         msg_alt.attach(MIMEText(body_html, "html"))
         msg.attach(msg_alt)
         for part in img_parts:
             msg.attach(part)
     else:
         msg = MIMEMultipart("alternative")
+        msg.attach(MIMEText(plaintext, "plain"))  # plain MUST precede html
         msg.attach(MIMEText(body_html, "html"))
 
     msg["Subject"] = subject
@@ -669,6 +696,7 @@ def _send_via_resend(to_email: str, subject: str, body_html: str, sender_display
         "to": to_email,
         "subject": subject,
         "html": body_html,
+        "text": _html_to_plaintext(body_html),
     }
     if reply_to:
         payload["reply_to"] = reply_to
