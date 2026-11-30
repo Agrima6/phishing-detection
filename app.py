@@ -1027,7 +1027,6 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
     email_cfg = email_cfg or _resolve_email_config(campaign.get("email_config_id"), tenant_id=campaign.get("tenant_id", "default"))
     phishing_cfg = config.get_phishing_config()
     base_url = phishing_cfg["base_url"].rstrip("/")
-    tracking_pixel_url = f"{base_url}/api/track/open/{recipient['tracking_token']}"
 
     github_pages_url = phishing_cfg.get("github_pages_url", "").rstrip("/")
     redirect_url = (campaign.get("redirect_url") or "").strip() or "https://login.microsoftonline.com"
@@ -1056,12 +1055,11 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
                  .replace("{{email}}", recipient["email"])
                  .replace("{{phishing_link}}", click_track_url))
 
-    pixel_img = f'<img src="{tracking_pixel_url}" width="1" height="1" style="display:none" alt="" />'
-    if "</body>" in body_html.lower():
-        body_html = body_html.replace("</body>", f"{pixel_img}</body>")
-        body_html = body_html.replace("</BODY>", f"{pixel_img}</BODY>")
-    else:
-        body_html = body_html + pixel_img
+    # No invisible open-tracking pixel is injected - a hidden 1x1 image is a
+    # well-known spam-filter signal, and mark_clicked() already infers
+    # "opened" from a click when no open was ever observed (see its
+    # CLICKED => OPENED invariant), so a click alone still produces an
+    # accurate opened_at/opened status without the pixel's deliverability cost.
 
     # Default the sender identity to the company that's actually running
     # this simulation (captured at onboarding) instead of a hardcoded
