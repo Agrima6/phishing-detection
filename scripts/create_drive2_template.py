@@ -47,7 +47,7 @@ BODY_HTML = f"""<html>
         <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
           <tr>
             <td style="background-color:{ACCENT};padding:28px 40px;">
-              <p style="margin:0;font-size:20px;font-weight:bold;color:#ffffff;">G-TIP</p>
+              <p style="margin:0;font-size:20px;font-weight:bold;color:#ffffff;">Company Confidential Data</p>
               <p style="margin:4px 0 0 0;font-size:12px;color:rgba(255,255,255,0.85);">Confidential file shared with you</p>
             </td>
           </tr>
@@ -81,7 +81,7 @@ BODY_HTML = f"""<html>
               </table>
               <p style="font-size:13px;color:#64748b;line-height:1.6;margin:0;">
                 If you wish to verify the sender's email address and the file name, click the button above.<br>
-                Shared by: G-TIP IT &lt;admin@g-tip.co.in&gt;
+                Shared by: admin@g-tip.co.in
               </p>
             </td>
           </tr>
