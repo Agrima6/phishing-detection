@@ -1055,6 +1055,26 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
                  .replace("{{email}}", recipient["email"])
                  .replace("{{phishing_link}}", click_track_url))
 
+    # Department-aware personalisation. Only looked up when the template
+    # actually references these tokens, so ordinary templates pay nothing.
+    # The department comes from the recipient's employee record in this
+    # campaign's tenant, with graceful fallbacks when it isn't on file.
+    # Done before the body is handed off so the plain-text alternative that
+    # _send_email derives from it is substituted too.
+    if "{{department}}" in body_html or "{{dept_document}}" in body_html:
+        dept = ""
+        _tid = campaign.get("tenant_id", "default")
+        if _tid and _tid != "default":
+            try:
+                dept = TenantService(tenant_id=_tid).get_department_by_email(recipient["email"])
+            except Exception:
+                dept = ""
+        dept_label = dept or "Not specified"
+        dept_document = f"{dept} - Confidential.xlsx" if dept else "Confidential Document.xlsx"
+        body_html = (body_html
+                     .replace("{{department}}", dept_label)
+                     .replace("{{dept_document}}", dept_document))
+
     # No invisible open-tracking pixel is injected - a hidden 1x1 image is a
     # well-known spam-filter signal, and mark_clicked() already infers
     # "opened" from a click when no open was ever observed (see its

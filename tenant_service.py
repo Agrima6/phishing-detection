@@ -691,6 +691,24 @@ class TenantService:
             conn.close()
         return deleted
 
+    def get_department_by_email(self, email: str) -> str:
+        """The department recorded for an employee with this email in this
+        tenant, or "" if there's no matching employee / no department. Used
+        at send time to personalise templates that reference {{department}}.
+        Case-insensitive so it matches however the address was stored."""
+        if not email:
+            return ""
+        conn = _get_conn()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT department FROM employees "
+            "WHERE LOWER(email) = LOWER(?) AND tenant_id = ? LIMIT 1",
+            (email, self.tenant_id),
+        )
+        row = _fetchone_dict(cursor)
+        conn.close()
+        return (row.get("department") if row else "") or ""
+
     def import_employees_csv(self, file_bytes: bytes) -> dict:
         text = file_bytes.decode("utf-8-sig", errors="replace")
         reader = csv.DictReader(io.StringIO(text))
