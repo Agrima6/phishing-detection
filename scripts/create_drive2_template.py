@@ -3,8 +3,7 @@ One-off admin utility: add the "OneDrive confidential file shared" phishing
 *simulation* template (the client's "2nd template" format) to a tenant's
 template library, so it can be chosen when building an awareness campaign.
 
-This is a training lure, so it is deliberately imperfect: the brand reads
-"G-PIT" (a misspelling of the real G-TIP) as a spot-the-fake cue for staff.
+This is a training lure that mimics an internal OneDrive share.
 
 It uses two department-aware tokens the send engine fills in per recipient
 from their employee record:
@@ -48,7 +47,7 @@ BODY_HTML = f"""<html>
         <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
           <tr>
             <td style="background-color:{ACCENT};padding:28px 40px;">
-              <p style="margin:0;font-size:20px;font-weight:bold;color:#ffffff;">G-PIT</p>
+              <p style="margin:0;font-size:20px;font-weight:bold;color:#ffffff;">G-TIP</p>
               <p style="margin:4px 0 0 0;font-size:12px;color:rgba(255,255,255,0.85);">Confidential file shared with you</p>
             </td>
           </tr>
@@ -82,7 +81,7 @@ BODY_HTML = f"""<html>
               </table>
               <p style="font-size:13px;color:#64748b;line-height:1.6;margin:0;">
                 If you wish to verify the sender's email address and the file name, click the button above.<br>
-                Shared by: G-PIT IT &lt;admin@g-tip.co.in&gt;
+                Shared by: G-TIP IT &lt;admin@g-tip.co.in&gt;
               </p>
             </td>
           </tr>
@@ -148,8 +147,7 @@ def main():
         subject="A confidential document has been shared with you",
         body=BODY_HTML,
         description=("Department-aware OneDrive 'confidential file shared' simulation. Shows the "
-                     "recipient's department and a per-department document name; uses a deliberately "
-                     "misspelled 'G-PIT' brand as a spot-the-fake cue."),
+                     "recipient's department and a per-department document name."),
         theme="Productivity & Collaboration",
         channel="email",
     )
