@@ -5,261 +5,171 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>__BRAND_TITLE__</title>
   <style>
-    :root { --accent: __BRAND_ACCENT__; --accent-hover: __BRAND_ACCENT_HOVER__; }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --accent: __BRAND_ACCENT__;
+      --accent-hover: __BRAND_ACCENT_HOVER__;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
+      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: #0f172a; background: #ffffff; -webkit-font-smoothing: antialiased;
+      background: #f3f4f6;
+      color: #111827;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
     }
-    .wrap { display: flex; min-height: 100vh; }
-
-    /* ---- Left brand panel ---- */
-    .left {
-      flex: 1 1 50%; position: relative; overflow: hidden;
-      padding: 56px 56px; display: flex; flex-direction: column; justify-content: center;
-      background: color-mix(in srgb, var(--accent) 9%, #ffffff);
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      overflow: hidden;
     }
-    .left::before {
-      content: ""; position: absolute; inset: 0;
-      background: linear-gradient(160deg,
-        color-mix(in srgb, var(--accent) 6%, #ffffff) 0%,
-        color-mix(in srgb, var(--accent) 16%, #ffffff) 100%);
-      z-index: 0;
+    .card__head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 28px;
+      border-bottom: 1px solid #eef0f3;
     }
-    .left-content { position: relative; z-index: 2; }
-    .brand-row { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
-    .brand-row .logo { display: flex; align-items: center; justify-content: center; max-height: 64px; }
-    .brand-row .logo img { max-height: 64px; max-width: 220px; object-fit: contain; }
-    .brand-row .logo svg { height: 56px; width: auto; }
-    .brand-name { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.5px; color: #111827; }
-    .brand-tag { font-size: 1rem; color: color-mix(in srgb, var(--accent) 70%, #334155); font-weight: 600; margin-top: 2px; }
-    .hero-text { font-size: 1.6rem; line-height: 1.35; font-weight: 600; color: #1e293b; max-width: 420px; margin-top: 10px; }
-    .left-deco { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; opacity: 0.9; }
-
-    /* ---- Right form panel ---- */
-    .right { flex: 1 1 50%; display: flex; align-items: center; justify-content: center; padding: 48px 40px; }
-    .card { width: 100%; max-width: 420px; }
-    .card h1 { font-size: 2.3rem; font-weight: 800; letter-spacing: -0.5px; color: #0f172a; }
-    .card .sub { color: #64748b; font-size: 1rem; margin: 8px 0 30px; }
-    .label { display: block; font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 7px; }
-    .field { position: relative; margin-bottom: 18px; }
-    .field .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; display: flex; }
-    .field input {
-      width: 100%; padding: 14px 14px 14px 44px; font-size: 0.98rem; color: #0f172a;
-      border: 1.5px solid #e2e8f0; border-radius: 10px; outline: none; background: #fff; transition: border-color .15s, box-shadow .15s;
+    .card__logo { height: 34px; display: flex; align-items: center; }
+    .card__logo img, .card__logo svg { height: 34px; width: auto; display: block; }
+    .card__org { font-size: 16px; font-weight: 700; color: #111827; }
+    .card__org small { display: block; font-size: 11px; font-weight: 500; color: #6b7280; margin-top: 1px; }
+    .card__body { padding: 24px 28px 28px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { font-size: 13.5px; color: #6b7280; margin: 0 0 18px; }
+    .terms {
+      height: 210px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 16px 18px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #374151;
+      background: #fcfcfd;
     }
-    .field input::placeholder { color: #94a3b8; }
-    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-    .field .eye { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #94a3b8; padding: 4px; display: flex; }
-    .field-error { display: none; color: #dc2626; font-size: 0.78rem; margin-top: 6px; }
-    .row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 22px; font-size: 0.88rem; }
-    .remember { display: flex; align-items: center; gap: 8px; color: #475569; }
-    .remember input { width: 16px; height: 16px; accent-color: var(--accent); }
-    .forgot { color: var(--accent); font-weight: 600; text-decoration: none; }
-    .forgot:hover { text-decoration: underline; }
-    .btn-primary {
-      width: 100%; padding: 14px; font-size: 1rem; font-weight: 700; color: #fff; cursor: pointer;
-      background: var(--accent); border: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s;
+    .terms h2 { font-size: 13.5px; margin: 14px 0 4px; color: #111827; }
+    .terms h2:first-child { margin-top: 0; }
+    .terms p { margin: 0 0 10px; }
+    .agree {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 18px 0 20px;
+      font-size: 13.5px;
+      color: #374151;
+      cursor: pointer;
     }
-    .btn-primary:hover { background: var(--accent-hover); }
-    .signup { text-align: center; margin-top: 24px; font-size: 0.9rem; color: #64748b; }
-    .signup a { color: var(--accent); font-weight: 700; text-decoration: none; cursor: pointer; }
-    .signup a:hover { text-decoration: underline; }
-
-    /* ---- Loading + awareness ---- */
-    .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.85); z-index: 50; align-items: center; justify-content: center; }
-    .loading-overlay.show { display: flex; }
-    .spinner { width: 46px; height: 46px; border: 3px solid #e2e8f0; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .warning-banner {
-      display: none; position: fixed; inset: 0; z-index: 60; background: #fff; overflow-y: auto;
-      flex-direction: column; align-items: center; justify-content: flex-start; padding: 48px 20px; text-align: center;
+    .agree input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    .btn {
+      width: 100%;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .15s ease, opacity .15s ease;
     }
-    .warning-banner.show { display: flex; }
-    .warning-icon { font-size: 4rem; margin-bottom: 14px; }
-    .warning-title { font-size: 1.6rem; font-weight: 800; color: #c50f1f; margin-bottom: 14px; }
-    .warning-body { max-width: 620px; color: #334155; line-height: 1.6; font-size: 0.98rem; }
-    .warning-body ul { margin: 12px 0 0 20px; text-align: left; }
-    .warning-body ul li { margin-bottom: 8px; }
-    .warning-btn { margin-top: 20px; padding: 13px 40px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 1rem; }
-    .warning-btn:hover { background: var(--accent-hover); }
-    .warning-sub { font-size: .8rem; color: #94a3b8; margin-top: 12px; }
-
-    @media (max-width: 900px) {
-      .left { display: none; }
-      .right { flex: 1 1 100%; }
+    .btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .foot { margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center; line-height: 1.5; }
+    /* Thank-you state (shown if the tab can't be closed by script) */
+    .done {
+      position: fixed; inset: 0; background: #f3f4f6;
+      display: none; align-items: center; justify-content: center; padding: 24px;
     }
-    @media (max-width: 480px) {
-      .right { padding: 32px 20px; }
-      .card h1 { font-size: 1.7rem; }
-      .card .sub { font-size: 0.9rem; margin: 6px 0 24px; }
-      .field input { padding: 12px 12px 12px 40px; font-size: 0.95rem; }
-      .btn-primary { padding: 13px; }
-      .warning-title { font-size: 1.3rem; }
-      .warning-icon { font-size: 3rem; }
-      .warning-body { font-size: 0.92rem; }
+    .done.show { display: flex; }
+    .done__inner { text-align: center; max-width: 380px; }
+    .done__check {
+      width: 56px; height: 56px; border-radius: 50%; background: var(--accent);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px; font-size: 28px;
     }
+    .done h2 { margin: 0 0 6px; font-size: 18px; }
+    .done p { margin: 0; font-size: 13.5px; color: #6b7280; }
   </style>
 </head>
 <body>
+  <div class="card" id="card">
+    <div class="card__head">
+      <div class="card__logo">__BRAND_LOGO_SVG__</div>
+      <div class="card__org">__BRAND_NAME__<small>__BRAND_TAGLINE__</small></div>
+    </div>
+    <div class="card__body">
+      <h1>Terms &amp; Conditions</h1>
+      <p class="sub">Please review the acceptable-use terms below and accept them to continue.</p>
 
-<!-- Loading overlay -->
-<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
-
-<!-- Security Awareness Training warning (shown after the user "signs in") -->
-<div class="warning-banner" id="warningBanner">
-  <div class="warning-icon">🎣</div>
-  <div class="warning-title">⚠️ PHISHING SIMULATION — DO NOT PANIC</div>
-  <div class="warning-body">
-    <strong>This was a controlled phishing awareness test</strong> conducted by your IT Security team.<br><br>
-    You visited a fake __BRAND_NAME__ sign-in page — real attackers use identical-looking pages to steal passwords.<br><br>
-    <strong>Key takeaways:</strong>
-    <ul>
-      <li>Always verify the URL in your browser before entering credentials.<br>
-          The real __BRAND_NAME__ sign-in URL is <strong>__BRAND_REAL_URL__</strong></li>
-      <li>Look for the padlock (🔒) and confirm the domain is exactly correct.</li>
-      <li>When in doubt, go directly to the site — do <strong>not</strong> use email links.</li>
-      <li>Report suspicious emails to your IT Security team immediately.</li>
-    </ul>
-  </div>
-  <div class="training-block" id="trainingBlock" style="display:none;width:100%;max-width:560px;margin:18px auto 0;"></div>
-  <button class="warning-btn" id="warningOkBtn">I Understand — Take Me to the Real Sign-in</button>
-  <div class="warning-sub" id="redirectNote"></div>
-</div>
-
-<!-- Fake two-column sign-in page -->
-<div class="wrap">
-  <div class="left">
-    <div class="left-content">
-      <div class="brand-row">
-        <span class="logo">__BRAND_LOGO_SVG__</span>
-        <div>
-          <div class="brand-name">__BRAND_NAME__</div>
-          <div class="brand-tag">__BRAND_TAGLINE__</div>
-        </div>
+      <div class="terms" id="terms" tabindex="0">
+        <h2>1. Acceptable Use</h2>
+        <p>Access to this workspace and its resources is provided for authorised business purposes only. By continuing, you confirm that you are an authorised user and that you will use these resources in accordance with organisational policy.</p>
+        <h2>2. Confidentiality</h2>
+        <p>Documents and information accessed through this workspace may be confidential. You agree not to share, forward, copy or disclose such information to any unauthorised person, whether inside or outside the organisation.</p>
+        <h2>3. Security</h2>
+        <p>You are responsible for safeguarding your account credentials. You agree not to disclose your password to anyone and to report any suspected security incident to the IT team without delay.</p>
+        <h2>4. Monitoring</h2>
+        <p>For security and compliance, activity within this workspace may be logged and monitored. Continued use constitutes consent to such monitoring in line with applicable policy and law.</p>
+        <h2>5. Acceptance</h2>
+        <p>By ticking the box below and selecting &ldquo;I Agree&rdquo;, you acknowledge that you have read, understood and accepted these Terms &amp; Conditions.</p>
       </div>
-      <div class="hero-text">Secure access to your __BRAND_NAME__ workspace — built for a smarter, safer tomorrow.</div>
-    </div>
-    <svg class="left-deco" viewBox="0 0 600 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M0 120 L120 70 L230 110 L340 55 L450 100 L540 60 L600 95 L600 160 L0 160 Z" fill="var(--accent)" opacity="0.18"/>
-      <path d="M0 140 L140 95 L260 130 L380 85 L500 125 L600 100 L600 160 L0 160 Z" fill="var(--accent)" opacity="0.30"/>
-    </svg>
-  </div>
 
-  <div class="right">
-    <div class="card">
-      <h1>Welcome back</h1>
-      <p class="sub">Sign in to your __BRAND_NAME__ account to continue</p>
+      <label class="agree" for="agreeChk">
+        <input type="checkbox" id="agreeChk" />
+        <span>I have read and agree to the Terms &amp; Conditions.</span>
+      </label>
 
-      <form id="loginForm" autocomplete="off" novalidate>
-        <label class="label" for="emailInput">Email Address</label>
-        <div class="field">
-          <span class="ic">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-          </span>
-          <input type="email" id="emailInput" placeholder="Enter your email address" autocomplete="username" spellcheck="false" required />
-        </div>
-        <div class="field-error" id="emailError" style="margin-top:-12px;margin-bottom:12px;">Enter a valid email address.</div>
+      <button class="btn" id="agreeBtn" type="button" disabled>I Agree</button>
 
-        <label class="label" for="passwordInput">Password</label>
-        <div class="field">
-          <span class="ic">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          </span>
-          <input type="password" id="passwordInput" placeholder="Enter your password" autocomplete="current-password" required />
-          <button type="button" class="eye" id="eyeBtn" aria-label="Show password">
-            <svg id="eyeIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
-        <div class="field-error" id="pwError" style="margin-top:-12px;margin-bottom:12px;">Please enter your password.</div>
-
-        <div class="row">
-          <label class="remember"><input type="checkbox" id="rememberMe" /> Remember me</label>
-          <a class="forgot" href="#" id="forgotLink">Forgot password?</a>
-        </div>
-
-        <button type="submit" class="btn-primary">Log In
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </button>
-      </form>
-
-      <p class="signup">Don&apos;t have an account? <a id="signupLink">Sign Up</a></p>
+      <p class="foot">This acknowledgement is part of your organisation's account security policy.</p>
     </div>
   </div>
-</div>
+
+  <!-- Shown only if the browser refuses window.close() (most tabs opened from a link) -->
+  <div class="done" id="done">
+    <div class="done__inner">
+      <div class="done__check">&#10003;</div>
+      <h2>Thank you</h2>
+      <p>Your acknowledgement has been recorded. You may now close this window.</p>
+    </div>
+  </div>
 
 <script>
   /*
    * =====================================================================
-   * PHISHING AWARENESS LANDING PAGE (company-branded skin selected
-   * server-side, see app.py: _company_brand / _brand_for_url).
-   * Clicks are recorded via /api/track/ping/<token> only after a real-user
-   * interaction. No credentials are stored - only a click signal.
+   * AWARENESS LANDING PAGE - Terms & Conditions acknowledgement.
+   * The click is recorded via /api/track/ping/<token> only after a real
+   * user interaction. No credentials or form data are collected or stored.
    * =====================================================================
    */
   const _redirect = '__REDIRECT_URL__';
-  const _orgName  = '__ORG_NAME__';
   const _fallback = '__BRAND_FALLBACK_URL__';
-  const _training = '__TRAINING_URL__';
 
-  // training_url is tenant-admin-controlled data, not a fixed server
-  // constant - concatenating it unescaped into an HTML attribute via
-  // innerHTML (the only way this page builds the training block) would let
-  // a value containing a `"` break out of e.g. src="..."/href="..." and
-  // inject arbitrary markup/script into a page real recipients land on.
-  function escAttr(s) {
-    return String(s)
-      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
+  /* ---- Enable the button only once the box is ticked ---- */
+  var chk = document.getElementById('agreeChk');
+  var btn = document.getElementById('agreeBtn');
+  chk.addEventListener('change', function () { btn.disabled = !chk.checked; });
 
-  /* ---- Password show/hide ---- */
-  document.getElementById('eyeBtn').addEventListener('click', function () {
-    var inp = document.getElementById('passwordInput');
-    inp.type = inp.type === 'password' ? 'text' : 'password';
-  });
-
-  /* ---- After a "sign-in" action: report the click and just close the tab.
-   * No awareness banner/training reveal - the click signal alone (recorded
-   * via __phishReportClick) is what the dashboard needs.
-   * window.close() only works on a tab JS itself opened; a tab the
-   * recipient navigated to directly (clicking the email link) can't be
-   * closed by script in any browser, so we fall back to sending them
-   * somewhere normal-looking instead of leaving this page sitting open. */
-  function triggerAwareness(reason) {
-    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick(reason); }
-    document.getElementById('loadingOverlay').classList.add('show');
+  /* ---- On "I Agree": report the click, then close the tab.
+   * window.close() only works on a tab that script itself opened; a tab the
+   * recipient reached by clicking the email link cannot be closed by script
+   * in any browser, so we fall back to a clean "you may close this" screen. */
+  btn.addEventListener('click', function () {
+    if (btn.disabled) return;
+    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('agree'); }
+    window.close();
     setTimeout(function () {
-      window.close();
-      var dest = (_redirect && _redirect !== '__REDIRECT_URL__') ? _redirect : _fallback;
-      window.location.href = dest;
-    }, 600);
-  }
-
-  /* ---- Login form submit ---- */
-  document.getElementById('loginForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var email = document.getElementById('emailInput').value.trim();
-    var pw = document.getElementById('passwordInput').value;
-    var emErr = document.getElementById('emailError');
-    var pwErr = document.getElementById('pwError');
-    emErr.style.display = (!email || !email.includes('@')) ? 'block' : 'none';
-    pwErr.style.display = (!pw) ? 'block' : 'none';
-    if (emErr.style.display === 'block') { document.getElementById('emailInput').focus(); return; }
-    if (pwErr.style.display === 'block') { document.getElementById('passwordInput').focus(); return; }
-    triggerAwareness('password-submit');
-  });
-
-  /* ---- Google / Sign Up / Forgot also count as falling for it ---- */
-  document.getElementById('signupLink').addEventListener('click', function (e) { e.preventDefault(); triggerAwareness('signup-click'); });
-  document.getElementById('forgotLink').addEventListener('click', function (e) { e.preventDefault(); triggerAwareness('forgot-click'); });
-
-  /* ---- Warning "I understand" ---- */
-  document.getElementById('warningOkBtn').addEventListener('click', function () {
-    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('warning-confirm'); }
-    var dest = (_redirect && _redirect !== '__REDIRECT_URL__') ? _redirect : _fallback;
-    window.location.href = dest;
+      document.getElementById('card').style.display = 'none';
+      document.getElementById('done').classList.add('show');
+    }, 250);
   });
 
   /* =====================================================================
