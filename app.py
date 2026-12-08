@@ -1075,11 +1075,19 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
                      .replace("{{department}}", dept_label)
                      .replace("{{dept_document}}", dept_document))
 
-    # No invisible open-tracking pixel is injected - a hidden 1x1 image is a
-    # well-known spam-filter signal, and mark_clicked() already infers
-    # "opened" from a click when no open was ever observed (see its
-    # CLICKED => OPENED invariant), so a click alone still produces an
-    # accurate opened_at/opened status without the pixel's deliverability cost.
+    # Invisible open-tracking pixel: records an "open" as soon as the email
+    # is rendered, independently of any click, so the open rate moves before
+    # and separately from the click rate. /api/track/open applies its own
+    # bot-UA + _MIN_OPEN_DELAY_SEC guards so scanners/auto-prefetch don't
+    # inflate it. mark_clicked() still promotes a click to "opened" too, so a
+    # click counts as an open even when the image is blocked by the client.
+    tracking_pixel_url = f"{base_url}/api/track/open/{recipient['tracking_token']}"
+    pixel_img = f'<img src="{tracking_pixel_url}" width="1" height="1" style="display:none" alt="" />'
+    if "</body>" in body_html.lower():
+        body_html = body_html.replace("</body>", f"{pixel_img}</body>")
+        body_html = body_html.replace("</BODY>", f"{pixel_img}</BODY>")
+    else:
+        body_html = body_html + pixel_img
 
     # Default the sender identity to the company that's actually running
     # this simulation (captured at onboarding) instead of a hardcoded
