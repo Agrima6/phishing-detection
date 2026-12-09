@@ -1850,7 +1850,14 @@ _MS_SCANNER_IP_PREFIXES = (
 # Minimum seconds that must elapse between sending the email and a tracking
 # hit being treated as a real human interaction. Anything faster is almost
 # certainly an automated scanner / mail-client image prefetch.
-_MIN_OPEN_DELAY_SEC = 30
+#
+# Kept deliberately low: the UA/IP scanner filters above already drop the
+# known prefetchers (Defender, Safe Links, proxies), so this only needs to
+# swallow the near-instant delivery-time fetch. A 30s window was silently
+# discarding genuine opens whenever a recipient opened the mail right away
+# (e.g. during a test send), which made the open rate look stuck at the
+# click rate. 5s still skips the instant prescan but counts a real open.
+_MIN_OPEN_DELAY_SEC = 5
 _MIN_CLICK_DELAY_SEC = 10
 
 

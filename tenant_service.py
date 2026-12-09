@@ -608,7 +608,7 @@ class TenantService:
                 SELECT rr.id, rr.email, rr.click_count, cc.tenant_id
                 FROM recipients rr
                 JOIN campaigns cc ON cc.id = rr.campaign_id
-            ) r ON r.email = e.email AND r.tenant_id = e.tenant_id
+            ) r ON LOWER(r.email) = LOWER(e.email) AND r.tenant_id = e.tenant_id
             WHERE e.tenant_id = ?
             GROUP BY e.id
             ORDER BY e.created_at DESC
@@ -1062,7 +1062,7 @@ class TenantService:
                 SELECT rr.id, rr.email, rr.click_count, cc.tenant_id
                 FROM recipients rr
                 JOIN campaigns cc ON cc.id = rr.campaign_id
-            ) r ON r.email = e.email AND r.tenant_id = e.tenant_id
+            ) r ON LOWER(r.email) = LOWER(e.email) AND r.tenant_id = e.tenant_id
             WHERE e.department != '' AND e.tenant_id = ?
             GROUP BY e.department
             ORDER BY clicked_count DESC
