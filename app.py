@@ -3336,10 +3336,15 @@ def admin_tenant_detail(tenant_id):
             activity = TenantService(tenant_id=tenant_id).list_audit_logs() or []
         except Exception:
             activity = []
+        try:
+            campaigns = PhishingCampaignService(tenant_id=tenant_id).list_campaigns()
+        except Exception:
+            campaigns = []
         out = dict(tenant)
         out["employees"] = employees
         out["registration"] = registration
         out["activity"] = activity[:25]
+        out["campaigns"] = campaigns
         return _json_response(out)
 
     if tenant_id == "default":
@@ -3363,6 +3368,30 @@ def admin_tenant_detail(tenant_id):
         return _json_response({"error": "Company not found"}, 404)
     _log_audit("TENANT", f"Updated company \"{tenant['company_name']}\"")
     return _json_response(tenant)
+
+
+@app.route("/api/admin/tenants/<tenant_id>/campaigns/<campaign_id>/recipients",
+           methods=["GET", "OPTIONS"])
+def admin_tenant_campaign_recipients(tenant_id, campaign_id):
+    """Super-admin drill-down: a specific tenant's campaign result + its
+    recipients (per-employee open/click outcome). Tenant-scoped via the
+    service, so one company's campaign id can't read another's."""
+    if request.method == "OPTIONS":
+        return "", 200
+    role = _get_role()
+    if not _can(role, "manage_tenants"):
+        return _unauthorized() if not role else _forbidden("manage_tenants")
+    svc = PhishingCampaignService(tenant_id=tenant_id)
+    campaign = svc.get_campaign(campaign_id)
+    if not campaign:
+        return _json_response({"error": "Campaign not found"}, 404)
+    recipients = []
+    for r in svc.list_recipients(campaign_id):
+        r = dict(r)
+        if r.get("phone"):
+            r["phone"] = mask_phone(r["phone"])
+        recipients.append(r)
+    return _json_response({"campaign": campaign, "recipients": recipients})
 
 
 # ---------------------------------------------------------------------------
