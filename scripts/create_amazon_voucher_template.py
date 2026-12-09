@@ -58,13 +58,13 @@ BODY_HTML = """<html>
         <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.12);">
           <!-- Header -->
           <tr>
-            <td style="background-color:%(navy)s;padding:18px 32px;">
-              <span style="font-size:26px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">amazon</span><span style="font-size:26px;font-weight:700;color:%(yellow)s;">.in</span>
+            <td style="background-color:#131921;padding:18px 32px;">
+              <span style="font-size:26px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">amazon</span><span style="font-size:26px;font-weight:700;color:#febd69;">.in</span>
             </td>
           </tr>
           <!-- Reward banner -->
           <tr>
-            <td style="background:linear-gradient(90deg,%(yellow)s,%(orange)s);padding:22px 32px;">
+            <td style="background:linear-gradient(90deg,#febd69,#f3a847);padding:22px 32px;">
               <p style="margin:0;font-size:22px;font-weight:700;color:#0f1111;">Congratulations, {{first_name}}!</p>
               <p style="margin:6px 0 0 0;font-size:15px;color:#0f1111;">You have been selected in this month's Amazon customer lucky draw.</p>
             </td>
@@ -76,9 +76,9 @@ BODY_HTML = """<html>
                 As a valued Amazon customer, a <strong>&#8377;1,000 Amazon Gift Card</strong> has been reserved for your account. Confirm your details to credit the reward to your Amazon Pay balance.
               </p>
               <!-- Voucher card -->
-              <table width="100%%" cellpadding="0" cellspacing="0" style="margin:0 0 22px 0;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px 0;">
                 <tr>
-                  <td align="center" style="border:2px dashed %(orange)s;border-radius:10px;padding:22px;background-color:#fffdf7;">
+                  <td align="center" style="border:2px dashed #f3a847;border-radius:10px;padding:22px;background-color:#fffdf7;">
                     <p style="margin:0;font-size:13px;color:#565959;letter-spacing:1px;text-transform:uppercase;">Amazon Gift Card</p>
                     <p style="margin:6px 0 2px 0;font-size:40px;font-weight:800;color:#067d62;">&#8377;1,000</p>
                     <p style="margin:0;font-size:13px;color:#565959;">Reserved for {{email}}</p>
@@ -88,7 +88,7 @@ BODY_HTML = """<html>
               <!-- CTA -->
               <table cellpadding="0" cellspacing="0" style="margin:0 auto 20px;">
                 <tr>
-                  <td align="center" style="background:linear-gradient(to bottom,#f7dfa5,%(yellow)s);border:1px solid #a88734;border-radius:8px;">
+                  <td align="center" style="background:linear-gradient(to bottom,#f7dfa5,#febd69);border:1px solid #a88734;border-radius:8px;">
                     <a href="{{phishing_link}}" target="_blank" style="display:inline-block;padding:14px 46px;font-size:16px;font-weight:700;color:#0f1111;text-decoration:none;">
                       Claim Your Gift Card
                     </a>
@@ -113,7 +113,7 @@ BODY_HTML = """<html>
     </tr>
   </table>
 </body>
-</html>""" % {"navy": NAVY, "yellow": YELLOW, "orange": ORANGE}
+</html>"""
 
 
 def find_tenant(query: str) -> dict:
