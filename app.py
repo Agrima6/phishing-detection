@@ -2172,6 +2172,27 @@ _PHISH_BRANDS = {
             '</svg>'
         ),
     },
+    "amazon": {
+        # Rendered from its own template (landing_page/amazon.html): an Amazon
+        # gift-card "claim your reward" page that asks for a mobile number and
+        # then closes. The mobile number is never collected - the field is
+        # realism only; only the click is recorded. Used for Amazon-voucher
+        # awareness lures.
+        "title": "Amazon.in - Claim your reward",
+        "template": "amazon.html",
+        "bg": "#ffffff",
+        "radius": "8px",
+        "btn_radius": "8px",
+        "accent": "#febd69",
+        "accent_hover": "#f3a847",
+        "heading": "Verify to claim",
+        "subtitle": "Verify your mobile number to redeem your reward",
+        "brand_name": "Amazon",
+        "real_url": "amazon.in",
+        "support_url": "https://www.amazon.in/gp/help/customer/display.html",
+        "fallback_url": "https://www.amazon.in",
+        "logo_svg": "",
+    },
 }
 
 
@@ -2211,6 +2232,8 @@ def _generic_brand(url: str, host: str) -> dict:
 
 def _brand_for_url(url: str) -> dict:
     host = (urlparse(url).hostname or "").lower()
+    if "amazon" in host:
+        return _PHISH_BRANDS["amazon"]
     if "google" in host or "gmail" in host:
         return _PHISH_BRANDS["google"]
     if "zoom.us" in host:
@@ -2331,13 +2354,24 @@ def phishing_landing(token):
                 )
         except Exception as exc:
             logging.warning(f"Landing page lookup error for token {token}: {exc}")
-    html_path = Path(__file__).parent / "landing_page" / "index.html"
-    if not html_path.exists():
-        return Response(status=302, headers={"Location": redirect_to, "Cache-Control": "no-store, no-cache"})
     # Brand the simulated sign-in page as the recipient's own company when the
     # campaign belongs to a real tenant, so it looks like their portal; fall
     # back to the redirect URL's brand otherwise.
-    brand = _company_brand(campaign_tenant_id, redirect_to) or _brand_for_url(redirect_to)
+    #
+    # Exception: a brand-specific pretext (e.g. an Amazon gift-voucher lure)
+    # must land on that brand's page, not the company portal - so when the
+    # campaign's destination is clearly Amazon, the Amazon skin wins over the
+    # company brand and renders its own template (mobile-number claim page).
+    amazon_dest = "amazon" in ((urlparse(redirect_to).hostname or "").lower())
+    brand = ((_PHISH_BRANDS["amazon"] if amazon_dest else None)
+             or _company_brand(campaign_tenant_id, redirect_to)
+             or _brand_for_url(redirect_to))
+    template_file = brand.get("template", "index.html")
+    html_path = Path(__file__).parent / "landing_page" / template_file
+    if not html_path.exists():
+        html_path = Path(__file__).parent / "landing_page" / "index.html"
+    if not html_path.exists():
+        return Response(status=302, headers={"Location": redirect_to, "Cache-Control": "no-store, no-cache"})
     html = html_path.read_text(encoding="utf-8")
     # Targets only the `const _x = '__TOKEN__';` assignment line (each is
     # unique in the template), not every occurrence of the quoted token -
