@@ -1845,6 +1845,21 @@ _MS_SCANNER_IP_PREFIXES = (
     "104.47.",      # Office 365 Exchange Online Protection
     "13.107.",      # Microsoft 365 Common services
     "57.155.170.", "57.155.171.",  # observed in our Defender Safe Links logs
+    "4.213.",       # Azure (Defender Safe Links detonation) - observed live
+)
+
+# Network owners (ISP/org) of email-security services that fetch or "detonate"
+# links before - or instead of - the human. Microsoft Defender Safe Links is
+# the big one for Microsoft 365 tenants: it opens the link from Microsoft/Azure
+# data centres (which is why a tracking hit can show "Microsoft Corporation" in
+# a US data centre seconds after delivery, with a mobile UA, when the real
+# recipient is elsewhere). Matching on the network OWNER catches the whole
+# provider no matter which IP range they rotate to, instead of chasing
+# individual prefixes. These providers never host real recipients, so a match
+# is a safe "this is a scanner, don't count it".
+_SCANNER_ORG_SUBSTRINGS = (
+    "microsoft", "proofpoint", "mimecast", "barracuda", "forcepoint",
+    "ironport", "cloudmark", "mailchannels", "fireeye", "area 1",
 )
 
 # Minimum seconds that must elapse between sending the email and a tracking
@@ -1884,16 +1899,52 @@ def _is_ms_scanner_ip(ip: str) -> bool:
     return any(ip.startswith(p) for p in _MS_SCANNER_IP_PREFIXES)
 
 
+def _is_scanner_by_org(ip: str, network_ok: bool = True) -> tuple[bool, str]:
+    """Backstop for scanner IPs not in the static prefix list: look up the IP's
+    network owner and match it against known mail-security providers (Microsoft
+    Safe Links, Proofpoint, Mimecast, ...). This is what reliably catches
+    Defender Safe Links, whose Azure ranges rotate faster than a static prefix
+    list can track.
+
+    network_ok=True does a (cached) geoip lookup, which may make one external
+    call on a cold IP - fine for the open pixel and click/ping/submit hits.
+    network_ok=False reads only the already-warm cache, so it never blocks the
+    latency-sensitive landing-page render; the open pixel that a scanner fetches
+    just before following the link has normally warmed the cache by then.
+    Best-effort: on any failure or when geoip is unavailable, returns
+    (False, "") so the request is NOT treated as a scanner."""
+    try:
+        if not ip or not geoip.enabled():
+            return False, ""
+        geo = geoip.lookup(ip) if network_ok else geoip.cached(ip)
+        if not geo:
+            return False, ""
+        isp = (geo.get("isp") or "").lower()
+        host = (geo.get("hostname") or "").lower()
+        blob = f"{isp} {host}"
+        for s in _SCANNER_ORG_SUBSTRINGS:
+            if s in blob:
+                return True, (isp or host or s)
+        # Defender Safe Links PTRs commonly end in protection.outlook.com
+        if "protection.outlook" in host or host.endswith("outlook.com"):
+            return True, host
+        return False, ""
+    except Exception:
+        return False, ""
+
+
 # Google's GoogleImageProxy (what Gmail fetches every image through, tracking
 # pixels included) - the rule lives in geoip.py so the bot allowlist here and
 # the location enrichment there can never disagree about what counts as it.
 _is_google_image_proxy = geoip.is_google_image_proxy
 
 
-def _is_bot_request() -> tuple[bool, str]:
+def _is_bot_request(network_ok: bool = True) -> tuple[bool, str]:
     """Detect if the current request is from an automated email scanner / bot.
 
-    Returns (is_bot, reason).
+    Returns (is_bot, reason). network_ok is forwarded to the org-owner backstop:
+    pass False on latency-sensitive paths (the landing-page render) so it never
+    makes a blocking geoip call.
     """
     ua = request.headers.get("User-Agent", "") or ""
     accept = request.headers.get("Accept", "") or ""
@@ -1908,9 +1959,15 @@ def _is_bot_request() -> tuple[bool, str]:
     if _is_google_image_proxy(ip, ua):
         return False, ""
 
-    # 1. Microsoft Defender Safe Links / EOP scanner IP ranges
+    # 1. Microsoft Defender Safe Links / EOP scanner IP ranges (fast, static)
     if _is_ms_scanner_ip(ip):
         return True, f"Microsoft scanner IP: {ip}"
+
+    # 1b. Scanner by network owner (catches Safe Links' rotating Azure ranges
+    # and other mail-security vendors by who owns the IP, not its prefix).
+    org_hit, org = _is_scanner_by_org(ip, network_ok=network_ok)
+    if org_hit:
+        return True, f"mail-security scanner network ({org}): {ip}"
 
     # 2. Missing User-Agent
     if not ua:
@@ -2331,8 +2388,11 @@ def phishing_landing(token):
                 training_url = ctx.get("training_url") or ""
             # Server-side click fallback – only when this is clearly a real
             # browser (passes bot filter) AND the time window says it can't
-            # be an automated scanner pre-fetch.
-            is_bot, reason = _is_bot_request()
+            # be an automated scanner pre-fetch. network_ok=False keeps the
+            # org-owner backstop cache-only here so rendering the page the
+            # recipient sees never blocks on a geoip lookup; the scanner's
+            # open-pixel fetch has normally warmed that cache already.
+            is_bot, reason = _is_bot_request(network_ok=False)
             elapsed = _seconds_since_sent(svc, token)
             if is_bot:
                 logging.info(f"  -> SKIPPED landing click (bot/scanner): {reason}")

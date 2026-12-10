@@ -91,6 +91,17 @@ def _fetch(ip: str) -> dict | None:
     return geo
 
 
+def cached(ip: str) -> dict | None:
+    """Return the already-cached enrichment for ip, or None. Never fetches, so
+    it is safe to call on a latency-sensitive path (e.g. the bot check that
+    runs before serving the landing page). The cache is populated by the async
+    enrichment that runs after a counted open/click."""
+    if not ip:
+        return None
+    with _cache_lock:
+        return _cache.get(ip)
+
+
 def lookup(ip: str, user_agent: str = "") -> dict | None:
     """Enrichment dict for an event, or None if there's nothing to record.
     Never raises - enrichment is strictly best-effort."""
