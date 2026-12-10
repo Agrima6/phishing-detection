@@ -210,7 +210,8 @@ def _init_db():
             total_opened     INTEGER NOT NULL DEFAULT 0,
             total_clicked    INTEGER NOT NULL DEFAULT 0,
             total_failed     INTEGER NOT NULL DEFAULT 0,
-            total_duplicates INTEGER NOT NULL DEFAULT 0
+            total_duplicates INTEGER NOT NULL DEFAULT 0,
+            total_submitted  INTEGER NOT NULL DEFAULT 0
         )
         """,
         """
@@ -229,6 +230,8 @@ def _init_db():
             failed_at      TEXT,
             fail_reason    TEXT,
             send_count     INTEGER NOT NULL DEFAULT 0,
+            submitted_at   TEXT,
+            submit_count   INTEGER NOT NULL DEFAULT 0,
             created_at     TEXT    NOT NULL,
             UNIQUE (campaign_id, email)
         )
@@ -329,6 +332,16 @@ def _init_db():
             existing_recipient_cols = _table_columns(cursor, "recipients")
             if "phone" not in existing_recipient_cols:
                 cursor.execute("ALTER TABLE recipients ADD COLUMN phone TEXT")
+            # "Submitted" signal: the recipient reached the landing page's final
+            # step (e.g. entered a mobile number and pressed Continue) - stronger
+            # evidence than a click. The value typed is never stored; only the
+            # fact that a submit happened, who, and when.
+            if "submitted_at" not in existing_recipient_cols:
+                cursor.execute("ALTER TABLE recipients ADD COLUMN submitted_at TEXT")
+            if "submit_count" not in existing_recipient_cols:
+                cursor.execute("ALTER TABLE recipients ADD COLUMN submit_count INTEGER NOT NULL DEFAULT 0")
+            if "total_submitted" not in existing_campaign_cols:
+                cursor.execute("ALTER TABLE campaigns ADD COLUMN total_submitted INTEGER NOT NULL DEFAULT 0")
             for idx in index_statements:
                 cursor.execute(idx)
             # Backfill the permanent run ledger from campaigns that already
@@ -571,7 +584,7 @@ class PhishingCampaignService:
     def update_campaign_stats(self, campaign_id: str,
                               sent_delta: int = 0, opened_delta: int = 0,
                               clicked_delta: int = 0, failed_delta: int = 0,
-                              duplicate_delta: int = 0):
+                              duplicate_delta: int = 0, submitted_delta: int = 0):
         # SQLite's MAX() doubles as a scalar 2-arg function; Postgres's MAX is
         # aggregate-only and needs GREATEST() for this same floor-at-zero use.
         floor_fn = "GREATEST" if _using_postgres() else "MAX"
@@ -585,6 +598,7 @@ class PhishingCampaignService:
                     total_clicked    = {floor_fn}(0, total_clicked    + ?),
                     total_failed     = {floor_fn}(0, total_failed     + ?),
                     total_duplicates = {floor_fn}(0, total_duplicates + ?),
+                    total_submitted  = {floor_fn}(0, total_submitted  + ?),
                     updated_at       = ?,
                     status = CASE
                         WHEN status = 'draft' AND ? > 0 THEN 'active'
@@ -592,7 +606,7 @@ class PhishingCampaignService:
                     END
                 WHERE id = ?
             """, (sent_delta, opened_delta, clicked_delta, failed_delta,
-                  duplicate_delta, _utcnow_iso(), sent_delta, campaign_id))
+                  duplicate_delta, submitted_delta, _utcnow_iso(), sent_delta, campaign_id))
             conn.commit()
             conn.close()
 
@@ -976,6 +990,73 @@ class PhishingCampaignService:
             self._enrich_geo_async(token, "clicked", ip, user_agent)
         return True
 
+    def mark_submitted(self, token: str, *, ip: str = "", user_agent: str = "",
+                       device_type: str = "", os_name: str = "") -> bool:
+        """Record that the recipient reached the landing page's final step -
+        e.g. entered a mobile number and pressed Continue. This is the
+        strongest 'fell for it' signal. Submitting also implies a click and an
+        open, so this enforces SUBMITTED => CLICKED => OPENED, promoting both
+        if they were never observed. The data the recipient typed is NEVER
+        passed in or stored: only the fact of submission, who and when.
+        First submit is claimed atomically; later submits bump submit_count."""
+        conn = _get_conn()
+        cursor = conn.cursor()
+        cursor.execute("SELECT campaign_id, email FROM recipients WHERE tracking_token = ?", (token,))
+        rec = _fetchone_dict(cursor)
+        conn.close()
+        if not rec:
+            return False
+        now = _utcnow_iso()
+        with _db_lock:
+            conn2 = _get_conn()
+            c2 = conn2.cursor()
+            c2.execute(
+                "UPDATE recipients SET submitted_at = ? WHERE tracking_token = ? AND submitted_at IS NULL",
+                (now, token),
+            )
+            first_submit = c2.rowcount == 1
+            c2.execute(
+                "UPDATE recipients SET clicked_at = ? WHERE tracking_token = ? AND clicked_at IS NULL",
+                (now, token),
+            )
+            inferred_click = c2.rowcount == 1
+            c2.execute(
+                "UPDATE recipients SET opened_at = ? WHERE tracking_token = ? AND opened_at IS NULL",
+                (now, token),
+            )
+            inferred_open = c2.rowcount == 1
+            # A submit is itself a click-grade interaction. If no click was
+            # ever recorded for this recipient (inferred_click), bump
+            # click_count too, so the per-recipient "clicked" count (keyed on
+            # click_count > 0) stays consistent with the campaign's
+            # total_clicked even when the separate click ping never arrives.
+            click_bump = "click_count = click_count + 1," if inferred_click else ""
+            c2.execute(f"""
+                UPDATE recipients
+                SET status              = 'opened',
+                    submit_count        = submit_count + 1,
+                    {click_bump}
+                    clicked_device_type = COALESCE(clicked_device_type, ?),
+                    clicked_os          = COALESCE(clicked_os, ?),
+                    clicked_ip          = COALESCE(clicked_ip, ?),
+                    clicked_ua          = COALESCE(clicked_ua, ?)
+                WHERE tracking_token = ?
+            """, (device_type[:30], os_name[:30], ip[:64], user_agent[:300], token))
+            c2.execute("""
+                INSERT INTO events (id, campaign_id, email, event_type, token, occurred_at)
+                VALUES (?, ?, ?, 'submit', ?, ?)
+            """, (str(uuid.uuid4()), rec["campaign_id"], rec["email"], token, now))
+            conn2.commit()
+            conn2.close()
+        if first_submit or inferred_click or inferred_open:
+            self.update_campaign_stats(
+                rec["campaign_id"],
+                submitted_delta=1 if first_submit else 0,
+                clicked_delta=1 if inferred_click else 0,
+                opened_delta=1 if inferred_open else 0,
+            )
+        return True
+
     def get_redirect_url_for_token(self, token: str) -> str:
         conn = _get_conn()
         cursor = conn.cursor()
@@ -1136,7 +1217,7 @@ class PhishingCampaignService:
         writer = csv.DictWriter(
             output,
             fieldnames=["email", "phone", "name", "status", "sent_at", "opened_at", "open_count",
-                         "clicked_at", "click_count", "send_count"],
+                         "clicked_at", "click_count", "submitted_at", "submit_count", "send_count"],
             extrasaction="ignore",
         )
         writer.writeheader()
@@ -1165,17 +1246,19 @@ class PhishingCampaignService:
                 SUM(CASE WHEN status = 'opened'               THEN 1 ELSE 0 END) AS opened,
                 SUM(CASE WHEN status IN ('sent','opened')     THEN 1 ELSE 0 END) AS sent,
                 SUM(CASE WHEN click_count > 0                 THEN 1 ELSE 0 END) AS clicked,
-                SUM(CASE WHEN status = 'failed'               THEN 1 ELSE 0 END) AS failed
+                SUM(CASE WHEN status = 'failed'               THEN 1 ELSE 0 END) AS failed,
+                SUM(CASE WHEN submitted_at IS NOT NULL         THEN 1 ELSE 0 END) AS submitted
             FROM recipients WHERE campaign_id = ?
         """, (campaign_id,))
         row = cursor.fetchone()
         conn.close()
-        total   = row[0] or 0
-        pending = row[1] or 0
-        opened  = row[2] or 0
-        sent    = row[3] or 0
-        clicked = row[4] or 0
-        failed  = row[5] or 0
+        total     = row[0] or 0
+        pending   = row[1] or 0
+        opened    = row[2] or 0
+        sent      = row[3] or 0
+        clicked   = row[4] or 0
+        failed    = row[5] or 0
+        submitted = row[6] or 0
         return {
             "campaign_id":      campaign_id,
             "name":             campaign["name"],
@@ -1186,12 +1269,15 @@ class PhishingCampaignService:
             "sent":             sent,
             "opened":           opened,
             "clicked":          clicked,
+            "submitted":        submitted,
             "failed":           failed,
             "total_clicked":    campaign.get("total_clicked", 0),
+            "total_submitted":  campaign.get("total_submitted", 0),
             "total_failed":     campaign.get("total_failed", 0),
             "total_duplicates": campaign.get("total_duplicates", 0),
             "open_rate":        round(opened / sent * 100, 1) if sent > 0 else 0,
             "click_rate":       round(clicked / sent * 100, 1) if sent > 0 else 0,
+            "submit_rate":      round(submitted / sent * 100, 1) if sent > 0 else 0,
             "created_at":       campaign["created_at"],
             # Raw campaign content (for preview + draft editing).
             "body_html":        campaign.get("body_html", ""),

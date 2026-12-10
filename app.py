@@ -2453,6 +2453,45 @@ def track_ping(token):
 
 
 # ---------------------------------------------------------------------------
+# Submit tracking – recipient reached the landing page's final step
+# (e.g. entered a mobile number and pressed Continue). Strongest "fell for
+# it" signal. The value the recipient typed is NEVER sent to or stored by
+# this endpoint - the request body carries no form data; we record only the
+# fact of submission, who and when.
+# ---------------------------------------------------------------------------
+
+@app.route("/api/track/submit/<token>", methods=["GET", "POST", "OPTIONS"])
+def track_submit(token):
+    if request.method == "OPTIONS":
+        return "", 200
+    if not re.match(r'^[A-Za-z0-9_\-]{10,60}$', token):
+        return _json_response({"ok": False})
+    _log_tracking_hit("submit", token)
+    try:
+        svc = PhishingCampaignService(tenant_id=_get_tenant_id())
+        is_bot, reason = _is_bot_request()
+        elapsed = _seconds_since_sent(svc, token)
+        if is_bot:
+            logging.info(f"  -> SKIPPED submit (bot/scanner): {reason}")
+        elif 0 <= elapsed < _MIN_CLICK_DELAY_SEC:
+            logging.info(f"  -> SKIPPED submit (too fast: {elapsed:.1f}s after send)")
+        else:
+            ua = request.headers.get("User-Agent", "") or ""
+            device_type, os_name = _classify_client(ua)
+            svc.mark_submitted(
+                token,
+                ip=_client_ip(),
+                user_agent=ua,
+                device_type=device_type,
+                os_name=os_name,
+            )
+            logging.info(f"  -> COUNTED submit (elapsed={elapsed:.1f}s, device={device_type}, os={os_name})")
+    except Exception as exc:
+        logging.warning(f"Submit-tracking error for token {token}: {exc}")
+    return _json_response({"ok": True})
+
+
+# ---------------------------------------------------------------------------
 # Report download – CSV export
 # ---------------------------------------------------------------------------
 

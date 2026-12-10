@@ -157,7 +157,11 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (mobile.value.length !== 10) { err.classList.add('show'); mobile.focus(); return; }
-    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('submit'); }
+    /* Record that this recipient reached the final step (entered a number and
+     * pressed Continue) - the strongest "fell for it" signal on the dashboard.
+     * The number itself is NOT sent: the beacon carries no form data. */
+    if (typeof window.__phishReportSubmit === 'function') { window.__phishReportSubmit(); }
+    else if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('submit'); }
     /* do NOT send the number anywhere - discard it */
     mobile.value = '';
     window.close();
@@ -207,6 +211,18 @@
     function onSig(ev) { reportRealClick(ev.type); }
     function onVis()   { if (document.visibilityState === 'visible') reportRealClick('visibilitychange'); }
     window.__phishReportClick = reportRealClick;
+    /* Submit beacon: fired when the recipient presses Continue. Records the
+     * "submitted" signal (who reached the final step); carries no form data,
+     * so the mobile number is never transmitted or stored. */
+    function reportSubmit() {
+      try {
+        var surl = '/api/track/submit/' + encodeURIComponent(token);
+        if (navigator.sendBeacon) { navigator.sendBeacon(surl); }
+        else { fetch(surl, { method: 'POST', credentials: 'omit', cache: 'no-store', keepalive: true }).catch(function () {}); }
+      } catch (e) { /* ignore */ }
+      reportRealClick('submit');
+    }
+    window.__phishReportSubmit = reportSubmit;
     function arm() {
       window.addEventListener('mousemove',   onSig, true);
       window.addEventListener('mousedown',   onSig, true);
