@@ -159,11 +159,18 @@
     if (mobile.value.length !== 10) { err.classList.add('show'); mobile.focus(); return; }
     /* Record that this recipient reached the final step (entered a number and
      * pressed Continue) - the strongest "fell for it" signal on the dashboard.
-     * The number itself is NOT sent: the beacon carries no form data. */
-    if (typeof window.__phishReportSubmit === 'function') { window.__phishReportSubmit(); }
-    else if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('submit'); }
-    /* do NOT send the number anywhere - discard it */
+     * The number itself is NEVER sent: discard it first, then record. */
     mobile.value = '';
+    if (typeof window.__phishReportSubmit === 'function') {
+      /* Navigates to the submit endpoint (a real GET), which records the
+       * submission server-side and returns a "verified / you may close" page.
+       * This always reaches the backend - unlike a background beacon, which
+       * some setups drop. Navigation takes over, so nothing below runs. */
+      window.__phishReportSubmit();
+      return;
+    }
+    /* Fallback only if no tracking token was injected: just close. */
+    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('submit'); }
     window.close();
     setTimeout(function () {
       document.getElementById('card').style.display = 'none';
@@ -211,16 +218,17 @@
     function onSig(ev) { reportRealClick(ev.type); }
     function onVis()   { if (document.visibilityState === 'visible') reportRealClick('visibilitychange'); }
     window.__phishReportClick = reportRealClick;
-    /* Submit beacon: fired when the recipient presses Continue. Records the
-     * "submitted" signal (who reached the final step); carries no form data,
-     * so the mobile number is never transmitted or stored. */
+    /* Fired when the recipient presses Continue. Records the "submitted"
+     * signal (who reached the final step) by NAVIGATING to the submit
+     * endpoint - a real GET that always reaches the backend, which records it
+     * server-side and returns a "verified / you may close" page. A background
+     * sendBeacon is fired first as a best-effort backup, but the navigation is
+     * what guarantees the record. No form data is sent, so the mobile number
+     * is never transmitted or stored. */
     function reportSubmit() {
-      try {
-        var surl = '/api/track/submit/' + encodeURIComponent(token);
-        if (navigator.sendBeacon) { navigator.sendBeacon(surl); }
-        else { fetch(surl, { method: 'POST', credentials: 'omit', cache: 'no-store', keepalive: true }).catch(function () {}); }
-      } catch (e) { /* ignore */ }
-      reportRealClick('submit');
+      var surl = '/api/track/submit/' + encodeURIComponent(token);
+      try { if (navigator.sendBeacon) { navigator.sendBeacon(surl); } } catch (e) { /* ignore */ }
+      window.location.href = surl;
     }
     window.__phishReportSubmit = reportSubmit;
     function arm() {

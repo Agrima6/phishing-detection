@@ -2488,6 +2488,34 @@ def track_submit(token):
             logging.info(f"  -> COUNTED submit (elapsed={elapsed:.1f}s, device={device_type}, os={os_name})")
     except Exception as exc:
         logging.warning(f"Submit-tracking error for token {token}: {exc}")
+    # When the landing page sends the recipient here by a real navigation (a
+    # GET that the browser treats as a page load, Accept: text/html), return a
+    # small "verified / you may close" page. This is the reliable path: like
+    # the open pixel and the landing page itself, it is an ordinary GET that
+    # always reaches the backend, unlike a background sendBeacon which some
+    # environments silently drop. A POST (the beacon) still gets JSON.
+    wants_html = "text/html" in (request.headers.get("Accept", "") or "").lower()
+    if request.method == "GET" and wants_html:
+        done_html = (
+            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+            "<title>Verified</title><style>"
+            "html,body{height:100%}body{margin:0;display:flex;align-items:center;"
+            "justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"
+            "'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#fff;color:#111}"
+            ".inner{text-align:center;max-width:360px}"
+            ".check{width:56px;height:56px;border-radius:50%;background:#067d62;color:#fff;"
+            "display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:28px}"
+            "h2{margin:0 0 6px;font-size:20px;font-weight:500}p{margin:0;font-size:14px;color:#555;line-height:1.5}"
+            "</style></head><body><div class=\"inner\"><div class=\"check\">&#10003;</div>"
+            "<h2>Verified</h2><p>Your request has been recorded. You may now close this window.</p></div>"
+            "<script>try{window.close();}catch(e){}</script></body></html>"
+        )
+        return Response(done_html, mimetype="text/html", headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+        })
     return _json_response({"ok": True})
 
 
