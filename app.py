@@ -3488,6 +3488,107 @@ def admin_tenants():
     return _json_response(result, 201)
 
 
+# ---------------------------------------------------------------------------
+# Cybersecurity news feed - Super Admin dashboard only.
+# Pulled from free public security RSS feeds and cached in-process; the feeds
+# are only re-fetched when the cache is older than _NEWS_TTL (twice a day), so
+# the dashboard never blocks on the network and we stay well-mannered to the
+# sources. No API key, no user data leaves the server.
+# ---------------------------------------------------------------------------
+_NEWS_FEEDS = [
+    ("The Hacker News", "https://feeds.feedburner.com/TheHackersNews"),
+    ("BleepingComputer", "https://www.bleepingcomputer.com/feed/"),
+    ("Krebs on Security", "https://krebsonsecurity.com/feed/"),
+]
+_NEWS_TTL = 12 * 3600  # seconds - refresh at most twice a day
+_NEWS_CACHE = {"items": [], "fetched_at": 0.0}
+_NEWS_LOCK = threading.Lock()
+_NEWS_UA = "WorkmateShield-NewsFetcher/1.0 (+security-awareness dashboard)"
+
+
+def _parse_rss_feed(source: str, xml_text: str, limit: int = 6) -> list[dict]:
+    """Minimal RSS 2.0 / Atom parser - stdlib only, tolerant of feed quirks."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+
+    out: list[dict] = []
+    root = ET.fromstring(xml_text)
+    atom = "{http://www.w3.org/2005/Atom}"
+
+    nodes = root.findall(".//item")
+    is_atom = False
+    if not nodes:
+        nodes = root.findall(f".//{atom}entry")
+        is_atom = True
+
+    for node in nodes[:limit]:
+        if is_atom:
+            title = (node.findtext(f"{atom}title") or "").strip()
+            link_el = node.find(f"{atom}link")
+            link = (link_el.get("href") if link_el is not None else "") or ""
+            pub = node.findtext(f"{atom}updated") or node.findtext(f"{atom}published") or ""
+        else:
+            title = (node.findtext("title") or "").strip()
+            link = (node.findtext("link") or "").strip()
+            pub = node.findtext("pubDate") or ""
+
+        if not title or not link:
+            continue
+        iso, ts = "", 0.0
+        try:
+            dt = parsedate_to_datetime(pub) if pub else None
+            if dt is not None:
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                iso, ts = dt.isoformat(), dt.timestamp()
+        except Exception:
+            pass
+        out.append({"title": title, "link": link, "source": source,
+                    "published": iso, "_ts": ts})
+    return out
+
+
+def _refresh_cyber_news() -> None:
+    collected: list[dict] = []
+    for source, url in _NEWS_FEEDS:
+        try:
+            resp = requests.get(url, timeout=6, headers={"User-Agent": _NEWS_UA})
+            resp.raise_for_status()
+            collected.extend(_parse_rss_feed(source, resp.text))
+        except Exception as exc:
+            logging.warning(f"Cyber-news fetch failed for {source}: {exc}")
+    if collected:
+        collected.sort(key=lambda it: it.get("_ts", 0.0), reverse=True)
+        _NEWS_CACHE["items"] = collected[:15]
+        _NEWS_CACHE["fetched_at"] = time.time()
+
+
+def _get_cyber_news(force: bool = False) -> list[dict]:
+    with _NEWS_LOCK:
+        stale = (time.time() - _NEWS_CACHE["fetched_at"]) > _NEWS_TTL
+        if force or stale or not _NEWS_CACHE["items"]:
+            _refresh_cyber_news()
+        return _NEWS_CACHE["items"]
+
+
+@app.route("/api/admin/news", methods=["GET", "OPTIONS"])
+def admin_cyber_news():
+    """Latest cybersecurity headlines for the Super Admin dashboard. Gated on
+    manage_tenants, so only the Super Admin role can see it."""
+    if request.method == "OPTIONS":
+        return "", 200
+    role = _get_role()
+    if not _can(role, "manage_tenants"):
+        return _unauthorized() if not role else _forbidden("manage_tenants")
+    force = request.args.get("refresh") == "1"
+    items = _get_cyber_news(force=force)
+    return _json_response({
+        "items": items,
+        "fetched_at": _NEWS_CACHE["fetched_at"],
+        "sources": [s for s, _ in _NEWS_FEEDS],
+    })
+
+
 @app.route("/api/admin/tenants/<tenant_id>", methods=["GET", "PUT", "DELETE", "OPTIONS"])
 def admin_tenant_detail(tenant_id):
     if request.method == "OPTIONS":
