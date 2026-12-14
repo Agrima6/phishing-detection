@@ -2168,7 +2168,14 @@ _PHISH_BRANDS = {
         ),
     },
     "google": {
+        # Rendered from its own template (landing_page/google.html): a realistic
+        # two-step Google sign-in ("to continue to Google Photos") that asks for
+        # an email then a password and then closes. Credentials are NEVER
+        # collected or stored - the fields are realism only; the typed values are
+        # discarded in the browser and only the click/submit is recorded. Used
+        # for the Google Photos shared-album awareness lure.
         "title": "Sign in - Google Accounts",
+        "template": "google.html",
         "bg": "#ffffff",
         "radius": "8px",
         "btn_radius": "20px",
@@ -2422,8 +2429,11 @@ def phishing_landing(token):
     # must land on that brand's page, not the company portal - so when the
     # campaign's destination is clearly Amazon, the Amazon skin wins over the
     # company brand and renders its own template (mobile-number claim page).
-    amazon_dest = "amazon" in ((urlparse(redirect_to).hostname or "").lower())
+    _dest_host = (urlparse(redirect_to).hostname or "").lower()
+    amazon_dest = "amazon" in _dest_host
+    google_dest = ("google" in _dest_host) or ("gmail" in _dest_host)
     brand = ((_PHISH_BRANDS["amazon"] if amazon_dest else None)
+             or (_PHISH_BRANDS["google"] if google_dest else None)
              or _company_brand(campaign_tenant_id, redirect_to)
              or _brand_for_url(redirect_to))
     template_file = brand.get("template", "index.html")

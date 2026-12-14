@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__BRAND_TITLE__</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Google Sans", Roboto, Arial, sans-serif;
+      background: #ffffff;
+      color: #202124;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 24px 16px 40px;
+    }
+    .card {
+      width: 100%;
+      max-width: 448px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      padding: 48px 40px 36px;
+      background: #fff;
+    }
+    .glogo { width: 40px; height: 40px; display: block; margin: 0 0 16px; }
+    h1 { font-size: 24px; font-weight: 400; margin: 0 0 8px; line-height: 1.3333; }
+    .sub { font-size: 16px; color: #202124; margin: 0 0 32px; }
+    .fieldwrap { position: relative; margin: 0 0 8px; }
+    input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%; height: 56px; padding: 13px 15px; font-size: 16px;
+      border: 1px solid #5f6368; border-radius: 4px; color: #202124;
+      background: #fff; outline: none;
+    }
+    input:focus { border: 2px solid #1a73e8; padding: 12px 14px; }
+    .lbl {
+      position: absolute; left: 10px; top: 16px; padding: 0 5px;
+      font-size: 16px; color: #5f6368; background: #fff; pointer-events: none;
+      transition: all .1s ease-out;
+    }
+    input:focus + .lbl, input.has-val + .lbl {
+      top: -8px; font-size: 12px; color: #1a73e8;
+    }
+    input.has-val:not(:focus) + .lbl { color: #5f6368; }
+    .err { display: none; color: #d93025; font-size: 12px; margin: 4px 0 0 2px; }
+    .err.show { display: block; }
+    .link { color: #1a73e8; font-size: 14px; font-weight: 500; text-decoration: none; }
+    .forgot { margin: 24px 0 0; }
+    .guest { font-size: 14px; color: #202124; line-height: 1.5; margin: 30px 0 0; }
+    .guest a { color: #1a73e8; font-weight: 500; text-decoration: none; }
+    .actions {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 40px;
+    }
+    .btn {
+      background: #1a73e8; color: #fff; border: none; border-radius: 4px;
+      padding: 10px 24px; font-size: 14px; font-weight: 500; cursor: pointer;
+      font-family: inherit;
+    }
+    .btn:hover { background: #1765cc; box-shadow: 0 1px 2px rgba(60,64,67,.3); }
+    .acct {
+      display: inline-flex; align-items: center; gap: 8px; margin: 0 0 28px;
+      border: 1px solid #dadce0; border-radius: 16px; padding: 4px 12px 4px 6px;
+      font-size: 14px; color: #3c4043;
+    }
+    .acct .av {
+      width: 24px; height: 24px; border-radius: 50%; background: #1a73e8;
+      color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center;
+    }
+    .showpw { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 14px; color: #202124; }
+    .foot {
+      width: 100%; max-width: 448px; display: flex; justify-content: space-between;
+      font-size: 12px; color: #5f6368; margin: 18px 4px 0;
+    }
+    .foot a { color: #5f6368; text-decoration: none; }
+    .hidden { display: none !important; }
+    #done {
+      display: none; max-width: 420px; text-align: center; margin-top: 48px;
+    }
+    #done.show { display: block; }
+    #done .chk {
+      width: 56px; height: 56px; border-radius: 50%; background: #e6f4ea;
+      color: #137333; font-size: 30px; line-height: 56px; margin: 0 auto 16px;
+    }
+    #done h2 { font-size: 20px; font-weight: 400; color: #202124; margin: 0 0 6px; }
+    #done p { font-size: 14px; color: #5f6368; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <svg class="glogo" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    </svg>
+
+    <!-- STEP 1: email -->
+    <form id="emailForm" autocomplete="off">
+      <h1>Sign in</h1>
+      <p class="sub">to continue to Google Photos</p>
+      <div class="fieldwrap">
+        <input id="email" type="text" autocomplete="off" />
+        <span class="lbl" id="emailLbl">Email or phone</span>
+      </div>
+      <p class="err" id="emailErr">Enter an email or phone number</p>
+      <p class="forgot"><a class="link" href="#" onclick="return false;">Forgot email?</a></p>
+      <p class="guest">Not your computer? Use Guest mode to sign in privately.
+        <a href="#" onclick="return false;">Learn more about using Guest mode</a></p>
+      <div class="actions">
+        <a class="link" href="#" onclick="return false;">Create account</a>
+        <button class="btn" type="submit">Next</button>
+      </div>
+    </form>
+
+    <!-- STEP 2: password -->
+    <form id="pwForm" class="hidden" autocomplete="off">
+      <h1>Welcome</h1>
+      <div class="acct"><span class="av" id="acctAv">?</span><span id="acctEmail">—</span></div>
+      <div class="fieldwrap">
+        <input id="password" type="password" autocomplete="off" />
+        <span class="lbl">Enter your password</span>
+      </div>
+      <p class="err" id="pwErr">Enter a password</p>
+      <label class="showpw"><input type="checkbox" id="showpw" /> Show password</label>
+      <div class="actions">
+        <a class="link" href="#" onclick="return false;">Forgot password?</a>
+        <button class="btn" type="submit">Next</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="foot">
+    <span>English (United States)</span>
+    <span><a href="#" onclick="return false;">Help</a> &nbsp; <a href="#" onclick="return false;">Privacy</a> &nbsp; <a href="#" onclick="return false;">Terms</a></span>
+  </div>
+
+  <div id="done">
+    <div class="chk">&#10003;</div>
+    <h2>Verified</h2>
+    <p>You may close this window.</p>
+  </div>
+
+<script>
+  /* Floating-label behaviour */
+  function wire(inp) {
+    function upd() { inp.classList.toggle('has-val', inp.value.length > 0); }
+    inp.addEventListener('input', upd); inp.addEventListener('blur', upd);
+  }
+  var email = document.getElementById('email');
+  var password = document.getElementById('password');
+  wire(email); wire(password);
+
+  var emailForm = document.getElementById('emailForm');
+  var pwForm = document.getElementById('pwForm');
+  var emailErr = document.getElementById('emailErr');
+  var pwErr = document.getElementById('pwErr');
+
+  /* STEP 1 -> STEP 2 (purely visual; nothing is sent) */
+  emailForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!email.value.trim()) { emailErr.classList.add('show'); email.focus(); return; }
+    emailErr.classList.remove('show');
+    var val = email.value.trim();
+    document.getElementById('acctEmail').textContent = val;
+    document.getElementById('acctAv').textContent = (val[0] || '?').toUpperCase();
+    emailForm.classList.add('hidden');
+    pwForm.classList.remove('hidden');
+    password.focus();
+  });
+
+  document.getElementById('showpw').addEventListener('change', function () {
+    password.type = this.checked ? 'text' : 'password';
+  });
+
+  /* STEP 2 submit: record that the recipient reached the final step, then
+   * close. The typed email and password are NEVER sent anywhere: they are
+   * discarded here before anything is recorded. Only the "submitted" signal
+   * (who reached the end of the flow) is reported - no credentials, ever. */
+  pwForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!password.value) { pwErr.classList.add('show'); password.focus(); return; }
+    /* Discard every typed value first - nothing below can transmit them. */
+    email.value = '';
+    password.value = '';
+    if (typeof window.__phishReportSubmit === 'function') {
+      /* Real GET navigation to the submit endpoint: records server-side and
+       * returns a "verified / you may close" page. Takes over the tab. */
+      window.__phishReportSubmit();
+      return;
+    }
+    if (typeof window.__phishReportClick === 'function') { window.__phishReportClick('submit'); }
+    window.close();
+    setTimeout(function () {
+      document.getElementById('card').style.display = 'none';
+      document.querySelector('.foot').style.display = 'none';
+      document.getElementById('done').classList.add('show');
+    }, 250);
+  });
+
+  /* =====================================================================
+   * REAL-USER CLICK DETECTION  (identical mechanism to the other landing
+   * pages) - only records the click after a genuine user-interaction
+   * signal; the backend applies its own bot-UA + time-window guards too.
+   * No credentials are ever included in any request.
+   * ===================================================================== */
+  (function () {
+    var token = '__TRACKING_TOKEN__';
+    if (!token || token === '__TRACKING_TOKEN__') {
+      console.warn('[phish] no tracking token injected; click ping disabled');
+      return;
+    }
+    var pinged = false;
+    function reportRealClick(reason) {
+      if (pinged) return;
+      pinged = true;
+      try {
+        var url = '/api/track/ping/' + encodeURIComponent(token);
+        if (navigator.sendBeacon) { navigator.sendBeacon(url); }
+        else { fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', keepalive: true }).catch(function () {}); }
+      } catch (e) { /* ignore */ }
+      window.removeEventListener('mousemove',   onSig, true);
+      window.removeEventListener('mousedown',   onSig, true);
+      window.removeEventListener('pointerdown', onSig, true);
+      window.removeEventListener('keydown',     onSig, true);
+      window.removeEventListener('scroll',      onSig, true);
+      window.removeEventListener('wheel',       onSig, true);
+      window.removeEventListener('touchstart',  onSig, true);
+      window.removeEventListener('click',       onSig, true);
+      window.removeEventListener('focus',       onSig, true);
+      document.removeEventListener('visibilitychange', onVis, true);
+    }
+    function onSig(ev) { reportRealClick(ev.type); }
+    function onVis()   { if (document.visibilityState === 'visible') reportRealClick('visibilitychange'); }
+    window.__phishReportClick = reportRealClick;
+    function reportSubmit() {
+      var surl = '/api/track/submit/' + encodeURIComponent(token);
+      try { if (navigator.sendBeacon) { navigator.sendBeacon(surl); } } catch (e) { /* ignore */ }
+      window.location.href = surl;
+    }
+    window.__phishReportSubmit = reportSubmit;
+    function arm() {
+      window.addEventListener('mousemove',   onSig, true);
+      window.addEventListener('mousedown',   onSig, true);
+      window.addEventListener('pointerdown', onSig, true);
+      window.addEventListener('keydown',     onSig, true);
+      window.addEventListener('scroll',      onSig, true);
+      window.addEventListener('wheel',       onSig, true);
+      window.addEventListener('touchstart',  onSig, true);
+      window.addEventListener('click',       onSig, true);
+      window.addEventListener('focus',       onSig, true);
+      document.addEventListener('visibilitychange', onVis, true);
+      setTimeout(function () { reportRealClick('page-loaded'); }, 2000);
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', arm); }
+    else { arm(); }
+  })();
+</script>
+</body>
+</html>
