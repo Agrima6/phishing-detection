@@ -66,7 +66,7 @@ BODY_HTML = """<html>
               <span style="font-size:16px;font-weight:500;color:#5f6368;vertical-align:middle;margin-left:8px;">Google&nbsp;Photos</span>
               <p style="font-size:22px;font-weight:400;color:#202124;margin:24px 0 6px 0;">Your album is ready</p>
               <p style="font-size:14px;line-height:1.6;color:#3c4043;margin:0 0 20px 0;">
-                Hi {{first_name}}, photos from <strong>Family Day</strong> have been shared with you. View the album and download your favourites.
+                Hi {{first_name}}, your photos from <strong>Family Day &ndash; December 2026</strong> have been shared with you. View the album and download your favourites.
               </p>
             </td>
           </tr>
@@ -146,33 +146,52 @@ def main():
 
     tenant = find_tenant(args.tenant)
     svc = TenantService(tenant_id=tenant["id"])
-    exists = any(t["name"] == TEMPLATE_NAME for t in svc.list_templates())
+    # Only match this tenant's OWN template (never a global one of the same name).
+    existing = next((t for t in svc.list_templates()
+                     if t["name"] == TEMPLATE_NAME and not t.get("is_global")), None)
+
+    description = ("Google Photos 'shared album is ready' simulation (Template 1). "
+                   "Generic event-photos lure, no recipient-company branding. The "
+                   "click is tracked like any other link-click drive.")
 
     print(f"Company: {tenant['company_name']} ({tenant['id']})")
     print(f"Template: {TEMPLATE_NAME!r}")
     print(f"Subject:  {SUBJECT!r}")
-    if exists:
-        print("Already present in this company - nothing to do.")
-        return
-    print("Not present yet - will be added (it appears at the TOP of Templates, newest first).")
+    if existing:
+        print("Already present - its subject/body will be UPDATED to the latest version.")
+    else:
+        print("Not present yet - will be added (it appears at the TOP of Templates, newest first).")
 
     if not args.apply:
         print("\nDry run - nothing written. Re-run with --apply to save.")
         return
 
-    svc.create_template(
-        name=TEMPLATE_NAME,
-        category="link-click",
-        subject=SUBJECT,
-        body=BODY_HTML,
-        description=("Google Photos 'shared album is ready' simulation (Template 1). "
-                     "Generic event-photos lure, no recipient-company branding. The "
-                     "click is tracked like any other link-click drive."),
-        theme="File Sharing & Media",
-        channel="email",
-    )
-    svc.create_audit_log("SYSTEM", "TEMPLATE", f"Admin script added template: {TEMPLATE_NAME}")
-    print("\nDone: template added. It now appears at the top of the Templates list.")
+    if existing:
+        updated = svc.update_template(
+            existing["id"],
+            name=TEMPLATE_NAME,
+            category="link-click",
+            subject=SUBJECT,
+            body=BODY_HTML,
+            description=description,
+            theme="File Sharing & Media",
+        )
+        if not updated:
+            sys.exit("Update failed - the existing template is not editable by this tenant.")
+        svc.create_audit_log("SYSTEM", "TEMPLATE", f"Admin script updated template: {TEMPLATE_NAME}")
+        print("\nDone: template updated with the latest content (bold 'December 2026').")
+    else:
+        svc.create_template(
+            name=TEMPLATE_NAME,
+            category="link-click",
+            subject=SUBJECT,
+            body=BODY_HTML,
+            description=description,
+            theme="File Sharing & Media",
+            channel="email",
+        )
+        svc.create_audit_log("SYSTEM", "TEMPLATE", f"Admin script added template: {TEMPLATE_NAME}")
+        print("\nDone: template added. It now appears at the top of the Templates list.")
 
 
 if __name__ == "__main__":
