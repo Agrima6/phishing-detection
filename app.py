@@ -3573,13 +3573,14 @@ def _get_cyber_news(force: bool = False) -> list[dict]:
 
 @app.route("/api/admin/news", methods=["GET", "OPTIONS"])
 def admin_cyber_news():
-    """Latest cybersecurity headlines for the Super Admin dashboard. Gated on
-    manage_tenants, so only the Super Admin role can see it."""
+    """Latest cybersecurity headlines for the dashboard. Available to every
+    logged-in organization (any authenticated role); the content is public
+    threat-intel news, not tenant-specific data."""
     if request.method == "OPTIONS":
         return "", 200
     role = _get_role()
-    if not _can(role, "manage_tenants"):
-        return _unauthorized() if not role else _forbidden("manage_tenants")
+    if not role:
+        return _unauthorized()
     force = request.args.get("refresh") == "1"
     items = _get_cyber_news(force=force)
     return _json_response({
