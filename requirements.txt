@@ -34,3 +34,4 @@ PyJWT>=2.9.0
 # storage on hosts without a disk, e.g. Render's free tier). Local dev without
 # DATABASE_URL still uses SQLite and doesn't need this at all.
 psycopg2-binary==2.9.9
+segno==1.6.1

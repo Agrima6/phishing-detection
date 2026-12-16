@@ -1055,6 +1055,17 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
                  .replace("{{email}}", recipient["email"])
                  .replace("{{phishing_link}}", click_track_url))
 
+    # Quishing (QR phishing): {{qr_code}} becomes an image whose QR encodes the
+    # same tracked verify URL the click button uses, so scanning the code with
+    # a phone records exactly like a click. Only built when the template uses it.
+    if "{{qr_code}}" in body_html:
+        qr_src = f"{base_url}/api/phish/qr/{recipient['tracking_token']}.png"
+        qr_img = (f'<img src="{qr_src}" width="190" height="190" '
+                  f'alt="Scan this QR code to continue" '
+                  f'style="display:block;border:1px solid #e5e7eb;border-radius:12px;'
+                  f'padding:10px;background:#ffffff;" />')
+        body_html = body_html.replace("{{qr_code}}", qr_img)
+
     # Department-aware personalisation. Only looked up when the template
     # actually references these tokens, so ordinary templates pay nothing.
     # The department comes from the recipient's employee record in this
@@ -2365,6 +2376,54 @@ def _company_brand(tenant_id: str, redirect_to: str) -> dict | None:
 # ---------------------------------------------------------------------------
 # Built-in phishing landing page
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Quishing (QR-code phishing) image generation.
+# ---------------------------------------------------------------------------
+def _qr_png(data: str, scale: int = 6, border: int = 2) -> bytes:
+    import io, segno
+    buf = io.BytesIO()
+    segno.make(data, error="m").save(
+        buf, kind="png", scale=scale, border=border, dark="#111827", light="#ffffff")
+    return buf.getvalue()
+
+
+@app.route("/api/phish/qr/<token>.png", methods=["GET"])
+def phish_qr_token(token):
+    """QR image for a simulated quishing email. It encodes the SAME tracked
+    verify URL the click button uses, so scanning the code with a phone is
+    recorded exactly like a click. Public + token-based (the email client
+    loads it); no event is recorded here - the scan is recorded when the
+    landing page opens."""
+    base_url = config.get_phishing_config()["base_url"].rstrip("/")
+    try:
+        png = _qr_png(f"{base_url}/auth/verify/{token}")
+    except Exception as exc:
+        logging.error(f"QR generation failed: {exc}", exc_info=True)
+        return _json_response({"error": "QR generation failed"}, 500)
+    resp = make_response(png)
+    resp.headers["Content-Type"] = "image/png"
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+@app.route("/api/phish/qr.png", methods=["GET"])
+def phish_qr_preview():
+    """QR image for an arbitrary URL - used by the admin UI to preview QR
+    templates. Just renders a QR of the given text; records nothing."""
+    data = (request.args.get("data") or "").strip()
+    if not data:
+        return _json_response({"error": "data query param required"}, 400)
+    try:
+        png = _qr_png(data[:1024])
+    except Exception as exc:
+        logging.error(f"QR preview generation failed: {exc}", exc_info=True)
+        return _json_response({"error": "QR generation failed"}, 500)
+    resp = make_response(png)
+    resp.headers["Content-Type"] = "image/png"
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
 
 @app.route("/api/phish/landing/<token>", methods=["GET"])
 def phishing_landing(token):
