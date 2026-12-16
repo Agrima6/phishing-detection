@@ -2397,7 +2397,9 @@ def phish_qr_token(token):
     landing page opens."""
     base_url = config.get_phishing_config()["base_url"].rstrip("/")
     try:
-        png = _qr_png(f"{base_url}/auth/verify/{token}")
+        # Encode the dedicated QR scan landing (/q/<token>), NOT the email brand
+        # landing - so a scan always opens the QR-specific awareness page.
+        png = _qr_png(f"{base_url}/q/{token}")
     except Exception as exc:
         logging.error(f"QR generation failed: {exc}", exc_info=True)
         return _json_response({"error": "QR generation failed"}, 500)
@@ -2422,6 +2424,76 @@ def phish_qr_preview():
     resp = make_response(png)
     resp.headers["Content-Type"] = "image/png"
     resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+def _qr_awareness_html(company_name: str, primary: str) -> str:
+    """Mobile-first awareness page shown after a simulated QR is scanned. It
+    is generic (never an org-specific lure), collects nothing, and simply
+    teaches the lesson."""
+    safe_company = (company_name or "your organization").replace("<", "").replace(">", "")
+    primary = primary if re.match(r"^#[0-9A-Fa-f]{6}$", primary or "") else "#7a1220"
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security Awareness</title></head>
+<body style="margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a;">
+<div style="max-width:480px;margin:0 auto;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;">
+<div style="background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(15,23,42,.12);overflow:hidden;width:100%;">
+<div style="background:{primary};padding:28px 24px;text-align:center;">
+<div style="font-size:44px;line-height:1;">&#9888;&#65039;</div>
+<h1 style="color:#fff;font-size:20px;margin:12px 0 2px;">This was a phishing test</h1>
+<p style="color:#ffffffcc;font-size:13px;margin:0;">Simulated QR code &bull; {safe_company}</p>
+</div>
+<div style="padding:24px;">
+<p style="font-size:15px;line-height:1.6;margin:0 0 16px;">You just scanned a QR code from a simulated phishing email sent by your security team. <b>No harm done</b> &mdash; but a real malicious QR code could have led you to a fake login page and stolen your password.</p>
+<div style="background:#fef2f2;border:1px solid #fee2e2;border-radius:12px;padding:14px 16px;margin:0 0 16px;">
+<p style="font-weight:700;font-size:13px;margin:0 0 8px;color:{primary};">How to stay safe</p>
+<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.7;color:#334155;">
+<li>Don&#39;t scan QR codes in unexpected emails or posters.</li>
+<li>Check the link preview before opening it.</li>
+<li>Never enter your password on a page reached from a QR code.</li>
+<li>Report suspicious messages to your IT team.</li>
+</ul></div>
+<p style="font-size:12px;color:#94a3b8;margin:0;text-align:center;">Authorized security-awareness simulation. Nothing you do on this page is collected.</p>
+</div></div></div></body></html>"""
+
+
+@app.route("/q/<token>", methods=["GET"])
+def qr_scan_landing(token):
+    """Dedicated landing for a scanned simulation QR code. Records the scan
+    exactly like a click (same bot/time guards as the email landing), then
+    shows a generic QR-awareness page - never an org-specific lure."""
+    company_name, primary = "", "#7a1220"
+    if re.match(r"^[A-Za-z0-9_\-]{10,60}$", token):
+        _log_tracking_hit("qr-scan", token)
+        try:
+            svc = PhishingCampaignService(tenant_id=_get_tenant_id())
+            ctx = svc.get_campaign_context_for_token(token)
+            tid = (ctx or {}).get("tenant_id") or "default"
+            if tid and tid != "default":
+                try:
+                    t = TenantService(tenant_id=tid).get_tenant(tid)
+                    company_name = (t or {}).get("company_name", "") or ""
+                    primary = (t or {}).get("primary_color", "") or primary
+                except Exception:
+                    pass
+            is_bot, reason = _is_bot_request(network_ok=False)
+            elapsed = _seconds_since_sent(svc, token)
+            if is_bot:
+                logging.info(f"  -> SKIPPED QR scan (bot/scanner): {reason}")
+            elif 0 <= elapsed < _MIN_CLICK_DELAY_SEC:
+                logging.info(f"  -> SKIPPED QR scan (too fast: {elapsed:.1f}s after send)")
+            else:
+                ua = request.headers.get("User-Agent", "") or ""
+                device_type, os_name = _classify_client(ua)
+                svc.mark_clicked(token, ip=_client_ip(), user_agent=ua,
+                                 device_type=device_type, os_name=os_name)
+                logging.info(f"  -> COUNTED QR scan (elapsed={elapsed:.1f}s, device={device_type})")
+        except Exception as exc:
+            logging.warning(f"QR scan tracking error for token {token}: {exc}")
+    resp = make_response(_qr_awareness_html(company_name, primary))
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store, no-cache"
     return resp
 
 
