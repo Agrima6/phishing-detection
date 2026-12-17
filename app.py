@@ -924,9 +924,30 @@ def _ist_greeting() -> str:
     return "Good Night"
 
 
-def _first_name(full_name: str) -> str:
-    parts = (full_name or "").strip().split()
-    return parts[0] if parts else (full_name or "")
+def _first_name(full_name: str, contact: str = "") -> str:
+    """First name for a greeting. Recipients imported with only an address get
+    name == address, so never greet with a raw email or phone number: fall back
+    to a cleaned local-part (john.doe@ -> John) or a neutral "there"."""
+    name = (full_name or "").strip()
+    contact = (contact or "").strip()
+    looks_like_contact = (
+        not name or "@" in name or name == contact or name.replace("+", "").replace(" ", "").isdigit()
+    )
+    if looks_like_contact:
+        local = (contact or name).split("@")[0]
+        token = re.split(r"[._\-+0-9]+", local)[0] if local else ""
+        return token.capitalize() if token else "there"
+    return name.split()[0]
+
+
+def _display_name(full_name: str, contact: str = "") -> str:
+    """Friendly name for {{name}} - like _first_name but keeps a full real name
+    when one exists, and never echoes a raw address."""
+    name = (full_name or "").strip()
+    contact = (contact or "").strip()
+    if not name or "@" in name or name == contact or name.replace("+", "").replace(" ", "").isdigit():
+        return _first_name(full_name, contact)
+    return name
 
 
 # ---------------------------------------------------------------------------
@@ -1046,10 +1067,10 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
         click_track_url = f"{base_url}/auth/verify/{recipient['tracking_token']}"
 
     body_html = campaign["body_html"]
-    first_name = _first_name(recipient.get("name", recipient["email"]))
+    first_name = _first_name(recipient.get("name"), recipient["email"])
     greeting = _ist_greeting()
     body_html = (body_html
-                 .replace("{{name}}", recipient.get("name", recipient["email"]))
+                 .replace("{{name}}", _display_name(recipient.get("name"), recipient["email"]))
                  .replace("{{first_name}}", first_name)
                  .replace("{{greeting}}", greeting)
                  .replace("{{email}}", recipient["email"])
@@ -1173,10 +1194,10 @@ def _dispatch_single_whatsapp(svc: PhishingCampaignService, campaign: dict, reci
 
     phone = recipient.get("phone") or recipient["email"]
     message = campaign.get("message_body") or ""
-    first_name = _first_name(recipient.get("name", phone))
+    first_name = _first_name(recipient.get("name"), phone)
     greeting = _ist_greeting()
     message = (message
-               .replace("{{name}}", recipient.get("name", phone))
+               .replace("{{name}}", _display_name(recipient.get("name"), phone))
                .replace("{{first_name}}", first_name)
                .replace("{{greeting}}", greeting)
                .replace("{{phishing_link}}", click_track_url))
