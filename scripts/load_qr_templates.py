@@ -25,9 +25,6 @@ try:
 except ImportError:
     pass
 
-THEME = "QR Phishing"
-
-
 def render(t):
     """Brand-neutral, professional quishing email with a centered QR block."""
     return (
@@ -59,35 +56,67 @@ def render(t):
     )
 
 
-def T(subject, brand, bar, heading, lead, qr_caption, difficulty, dept):
+def T(subject, brand, bar, heading, lead, qr_caption, difficulty, dept, theme):
     return {"subject": subject, "brand": brand, "bar": bar, "heading": heading,
-            "lead": lead, "qr_caption": qr_caption, "difficulty": difficulty, "dept": dept}
+            "lead": lead, "qr_caption": qr_caption, "difficulty": difficulty,
+            "dept": dept, "theme": theme}
 
+# `theme` is the SUBCATEGORY (industry) shown in the template library's second
+# filter. Keep a good spread of industries so the subcategory filter is useful.
 TEMPLATES = [
+    # --- IT & Security ---
     T("Action required: re-verify your Microsoft 365 access", "IT Service Desk", "#0f172a",
       "Scan to re-verify your account",
       "we are rolling out stronger sign-in security. Scan the QR code below to re-verify your Microsoft 365 account before it is temporarily suspended.",
-      "Scan to re-verify your account", "Medium", "All staff"),
-    T("Your payslip is ready - scan to view", "Payroll Team", "#0f766e",
-      "Your latest payslip",
-      "your payslip for this period is ready. Scan the QR code below to open it securely on your phone.",
-      "Scan to view your payslip", "Easy", "All staff"),
-    T("Secure document shared with you", "Document Portal", "#1e3a5f",
-      "A document needs your review",
-      "a confidential document has been shared with you. Scan the QR code to open and review it on your mobile device.",
-      "Scan to open the document", "Medium", "All staff"),
-    T("Parcel delivery failed - scan to reschedule", "Logistics", "#ea580c",
-      "Your parcel could not be delivered",
-      "we attempted to deliver a parcel addressed to you but no one was available. Scan the QR code to reschedule delivery.",
-      "Scan to reschedule delivery", "Easy", "All staff"),
+      "Scan to re-verify your account", "Medium", "All staff", "IT & Security"),
     T("Office Wi-Fi security update - reconnect required", "Network Team", "#4338ca",
       "Reconnect to the corporate network",
       "our Wi-Fi security certificate was updated. Scan the QR code to reconnect your device and avoid losing access.",
-      "Scan to reconnect", "Advanced", "All staff"),
+      "Scan to reconnect", "Advanced", "All staff", "IT & Security"),
+    # --- HR & Payroll ---
+    T("Your payslip is ready - scan to view", "Payroll Team", "#0f766e",
+      "Your latest payslip",
+      "your payslip for this period is ready. Scan the QR code below to open it securely on your phone.",
+      "Scan to view your payslip", "Easy", "All staff", "HR & Payroll"),
     T("Confirm your attendance for tomorrow's session", "HR Events", "#7a1220",
       "Confirm your attendance",
       "please confirm your attendance for tomorrow's mandatory session. Scan the QR code to register your seat.",
-      "Scan to confirm attendance", "Easy", "All staff"),
+      "Scan to confirm attendance", "Easy", "All staff", "HR & Payroll"),
+    # --- Legal & Compliance ---
+    T("Secure document shared with you", "Document Portal", "#1e3a5f",
+      "A document needs your review",
+      "a confidential document has been shared with you. Scan the QR code to open and review it on your mobile device.",
+      "Scan to open the document", "Medium", "All staff", "Legal & Compliance"),
+    # --- Logistics & Delivery ---
+    T("Parcel delivery failed - scan to reschedule", "Logistics", "#ea580c",
+      "Your parcel could not be delivered",
+      "we attempted to deliver a parcel addressed to you but no one was available. Scan the QR code to reschedule delivery.",
+      "Scan to reschedule delivery", "Easy", "All staff", "Logistics & Delivery"),
+    # --- Healthcare ---
+    T("Your lab test results are ready - scan to view", "Health Services", "#0e7490",
+      "Your test results are available",
+      "your recent lab test results are ready. Scan the QR code to view them securely on your phone.",
+      "Scan to view your results", "Medium", "Healthcare staff", "Healthcare"),
+    # --- Finance & Banking ---
+    T("Confirm your bank details to receive reimbursement", "Finance Team", "#065f46",
+      "Reimbursement pending confirmation",
+      "a reimbursement is ready to be released to you. Scan the QR code to confirm your bank details before it is processed.",
+      "Scan to confirm your details", "Advanced", "All staff", "Finance & Banking"),
+    # --- Retail & E-commerce ---
+    T("Your reward voucher is waiting - scan to claim", "Rewards Program", "#9333ea",
+      "You have an unclaimed reward",
+      "you have earned a reward voucher. Scan the QR code to claim it before it expires at the end of the week.",
+      "Scan to claim your reward", "Easy", "All staff", "Retail & E-commerce"),
+    # --- Education ---
+    T("Download your exam hall ticket", "Examinations Cell", "#b45309",
+      "Your hall ticket is ready",
+      "your examination hall ticket is now available. Scan the QR code to download it to your phone before exam day.",
+      "Scan to download hall ticket", "Medium", "Students & staff", "Education"),
+    # --- Manufacturing ---
+    T("Updated shift roster - scan to view your shift", "Plant Operations", "#334155",
+      "This week's shift roster",
+      "the shift roster for this week has been updated. Scan the QR code to check your assigned shift and reporting time.",
+      "Scan to view your shift", "Easy", "Plant & floor staff", "Manufacturing"),
 ]
 
 
@@ -119,19 +148,32 @@ def main():
         svc = TenantService(tenant_id="default")
         scope = "SUPER ADMIN console (tenant_id='default')"
 
-    existing = {t["name"] for t in svc.list_templates()}
+    existing = {t["name"]: t for t in svc.list_templates()}
     to_add = [t for t in TEMPLATES if t["subject"] not in existing]
+    to_update = [t for t in TEMPLATES if t["subject"] in existing and not existing[t["subject"]].get("is_global")]
     print(f"Target: {scope}")
-    print(f"QR templates: {len(TEMPLATES)} | already present: {len(TEMPLATES) - len(to_add)} | to add: {len(to_add)}")
+    print(f"QR templates: {len(TEMPLATES)} | to add: {len(to_add)} | to refresh (re-theme/body): {len(to_update)}")
     if not args.apply:
         print("\nDry run - nothing written. Re-run with --apply.")
         return
 
-    for t in to_add:
+    added = updated = 0
+    for t in TEMPLATES:
         desc = f"{t['difficulty']} - QR Phishing - {t['dept']} - Teaches: never scan unexpected QR codes."
-        svc.create_template(name=t["subject"], category="qr-code", subject=t["subject"],
-                            body=render(t), description=desc, theme=THEME, channel="email")
-    print(f"\nDone: added {len(to_add)} QR templates.")
+        ex = existing.get(t["subject"])
+        if ex is None:
+            svc.create_template(name=t["subject"], category="qr-code", subject=t["subject"],
+                                body=render(t), description=desc, theme=t["theme"],
+                                thumbnail="\U0001F533", channel="email")
+            added += 1
+        elif not ex.get("is_global"):
+            # Refresh so earlier-loaded templates pick up their new industry
+            # subcategory and the tappable QR body.
+            svc.update_template(ex["id"], name=t["subject"], category="qr-code",
+                                subject=t["subject"], body=render(t), description=desc,
+                                thumbnail=ex.get("thumbnail") or "\U0001F533", theme=t["theme"])
+            updated += 1
+    print(f"\nDone: added {added}, refreshed {updated} QR templates.")
 
 
 if __name__ == "__main__":

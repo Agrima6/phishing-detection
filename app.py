@@ -1060,11 +1060,21 @@ def _dispatch_single_email(svc: PhishingCampaignService, campaign: dict, recipie
     # a phone records exactly like a click. Only built when the template uses it.
     if "{{qr_code}}" in body_html:
         qr_src = f"{base_url}/api/phish/qr/{recipient['tracking_token']}.png"
-        qr_img = (f'<img src="{qr_src}" width="190" height="190" '
-                  f'alt="Scan this QR code to continue" '
-                  f'style="display:block;border:1px solid #e5e7eb;border-radius:12px;'
-                  f'padding:10px;background:#ffffff;" />')
-        body_html = body_html.replace("{{qr_code}}", qr_img)
+        scan_url = f"{base_url}/q/{recipient['tracking_token']}"
+        # The QR encodes scan_url, AND the image + a fallback link point to it,
+        # so a recipient reading the mail on the SAME phone (who cannot scan
+        # their own screen) can just tap instead. Tap or scan both record alike.
+        qr_block = (
+            f'<a href="{scan_url}" target="_blank" style="text-decoration:none;">'
+            f'<img src="{qr_src}" width="190" height="190" '
+            f'alt="Scan or tap this QR code to continue" '
+            f'style="display:block;border:1px solid #e5e7eb;border-radius:12px;'
+            f'padding:10px;background:#ffffff;" /></a>'
+            f'<div style="margin-top:10px;font-size:12px;color:#6b7280;">'
+            f'On your phone? <a href="{scan_url}" '
+            f'style="color:#2563eb;font-weight:600;text-decoration:underline;">'
+            f'Tap here instead of scanning &rarr;</a></div>')
+        body_html = body_html.replace("{{qr_code}}", qr_block)
 
     # Department-aware personalisation. Only looked up when the template
     # actually references these tokens, so ordinary templates pay nothing.
