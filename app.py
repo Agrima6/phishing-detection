@@ -2881,7 +2881,7 @@ def health_check():
 
 
 # ---------------------------------------------------------------------------
-# Chatbot lead capture - public (no auth), used by the "Winnie" widget
+# Chatbot lead capture - public (no auth), used by the "Shieldy" widget
 # whenever a visitor asks a question the built-in help topics can't answer.
 # ---------------------------------------------------------------------------
 
@@ -2908,7 +2908,7 @@ def chatbot_inquiry():
     try:
         cfg = _resolve_email_config(None)
         body_html = (
-            "<p><strong>New Winnie chatbot inquiry</strong></p>"
+            "<p><strong>New Shieldy chatbot inquiry</strong></p>"
             f"<p>Name: {escape(name)}<br>"
             f"Phone: {escape(phone) or '(not provided)'}<br>"
             f"Email: {escape(email) or '(not provided)'}</p>"
@@ -2916,7 +2916,7 @@ def chatbot_inquiry():
         )
         _send_email(
             _CHATBOT_NOTIFY_RECIPIENTS,
-            f"Winnie inquiry from {name}",
+            f"Shieldy inquiry from {name}",
             body_html,
             "Workmate Shield Chatbot",
             cfg,
